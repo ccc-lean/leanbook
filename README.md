@@ -1,2 +1,101 @@
 # leanbook
 An ipynb IDE for lean.
+
+Markdown（含 TeX、Mermaid）與 Lean code cell 混寫的 ipynb 執行環境：
+逐 cell 執行（常駐 kernel，狀態跨 cell 保留）、框選 Lean 轉數學 TeX、
+Unicode 輸入、匯出/匯入 `.ipynb`。獨立 Lean 專案，零外部依賴
+（web 層用 toolchain 內建 `Std.Http`），單一執行檔 `leanbook`。
+
+由 leanai `web/notebook` 的 Colab 模式抽出強化；規劃見
+[doc/roadmap.md](doc/roadmap.md)。
+
+## 建置與執行
+
+需要 Lean `v4.37.0`（`lean-toolchain` 指定；以 minimath 為 root 時，minimath 需以同版 toolchain 建置，kernel 才能 import 其 olean）。
+
+```bash
+lake build
+./.lake/build/bin/leanbook --port 8765
+# 瀏覽器開啟 http://127.0.0.1:8765/
+```
+
+參數：
+
+- `--port N`：監聽 port（只綁 127.0.0.1，預設 8765）
+- `--root DIR`：cell 執行的工作目錄（Lake 專案根，cell 可 import
+  該專案的 lib；預設目前目錄）
+- `--file PATH`：開啟的 `.ipynb` 檔，或目錄（瀏覽模式，點選載入）；
+  省略則用內建範例
+
+數學呈現測試（minimath ε–δ 極限 + Hilbert 邏輯）：
+
+```bash
+./.lake/build/bin/leanbook \
+  --root /Users/Shared/ccc/project/muse/lean/minimath \
+  --file examples/minimath.ipynb
+```
+
+（minimath 需先在該目錄 `lake build`，cell 才能 import 其模組。）
+
+## 操作
+
+- cell 左上 ▶ 執行該 cell；toolbar 可全部執行、新增 code/markdown
+  cell、清除輸出、重啟/中斷 kernel、儲存/開啟/匯出/匯入 ipynb。
+- **框選轉 TeX**：在 code cell 框選一段 Lean（定理敘述、型別、
+  表達式），右側面板顯示 KaTeX 渲染的數學式與 TeX 原始碼，
+  可複製，或一鍵插入為下方 Markdown cell（`$$...$$`）。
+- **Mermaid**：Markdown cell 的 ```` ```mermaid ```` 區塊渲染成圖。
+- **Unicode 輸入**：輸入 `\forall`、`\alpha`、`\to`、`\in` 等後按
+  Tab 轉成 ∀、α、→、∈。
+- Markdown 支援標題/粗斜/code/清單/連結/表格/引用/分隔線與
+  `$...$`、`$$...$$` TeX（KaTeX CDN；離線顯示原始 TeX）。
+
+## 執行語意
+
+- 常駐 kernel（`leanbook --kernel` 子行程）同一 environment 增量
+  elaboration，def/namespace/open 跨 cell 保留；Jupyter 語意：
+  改前面的 cell 不自動失效後面狀態，重跑已定義 def 會
+  already declared；「重啟 kernel」或「全部執行」回到乾淨狀態。
+- cell 新增 import 時自動以擴充 import 集重啟 kernel 並重播已執行
+  cell（`#eval` 副作用會再跑一次）。
+- 中斷或 120 秒逾時會殺掉 kernel，下次執行自動重啟並重播恢復。
+- kernel 無法啟動時退回 prefix-rerun（串接前綴 cell 跑
+  `lake env lean --json`）並顯示原因。
+- 輸出含 `<svg>` 直接渲染。
+
+## 限制（誠實標示）
+
+- 框選轉 TeX 是**語法層**啟發式轉換（符號/型別名/上下標/簡單
+  分數/定理去殼），不是語意理解；自訂 notation 可能轉得不漂亮，
+  面板同時顯示 TeX 原始碼供修正。
+- KaTeX 與 Mermaid 經 CDN 載入（pin 0.16.11 / 10.9.3），離線時
+  顯示原始碼，執行不受影響。
+- 本機單人工具：會執行 notebook 內的任意 Lean 程式碼，只綁
+  127.0.0.1，不要對外開放 port，也不要開啟來路不明的 .ipynb
+  後直接全部執行。
+- 不含 infoview/LSP（決策見 roadmap D1）。
+
+## 測試
+
+```bash
+lake build
+lake env lean tests/LeanbookCheck.lean   # 或編譯後執行，見下
+```
+
+檢查涵蓋 cell 操作、Markdown/TeX/Mermaid 渲染、TeX 轉換、
+ipynb round-trip、prefix-rerun 與 kernel 真實執行，輸出
+PASS/FAIL 計數。kernel 檢查需要已 build 的 `leanbook` 執行檔
+（預設路徑 `.lake/build/bin/leanbook`，可用參數覆寫）。
+
+## 結構
+
+```
+Leanbook/Doc.lean     cell 模型 / Markdown+TeX+Mermaid / ipynb / prefix-rerun
+Leanbook/Kernel.lean  常駐 kernel client
+Leanbook/Tex.lean     Lean → 數學 TeX 轉換
+Leanbook/Server.lean  Std.Http 伺服器 + 頁面 + /api/tex
+Main.lean             入口（伺服器模式 / --kernel 模式）
+examples/             demo.ipynb、minimath.ipynb
+tests/                LeanbookCheck.lean
+doc/roadmap.md        規劃與決策紀錄
+```
