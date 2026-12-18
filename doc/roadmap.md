@@ -156,7 +156,7 @@ TeX 轉換（D4，`Leanbook/Tex.lean`，純函數、可單元測試）：
 - cell 摺疊、文件大綱（依 markdown 標題）、最近開啟清單；
 - 執行時間顯示、cell 執行狀態標記（已改未跑的 dirty 提示）。
 
-### v0.3 — 匯出強化
+### v0.3 — 匯出強化（已完成，2026-12-19）
 
 - 匯出靜態 HTML：Markdown+TeX+Mermaid+code+輸出烘焙成單一 HTML
   （讀者不需安裝 Lean；與 Verso 的差異是來源為 ipynb 文件模型）；
@@ -218,4 +218,13 @@ TeX 轉換（D4，`Leanbook/Tex.lean`，純函數、可單元測試）：
   minimath notebook 可執行。
 - v0.2 完成（2026-12-19）：語法高亮 overlay、Shift/Ctrl+Enter、
   cell 摺疊、文件大綱、dirty 提示、執行耗時；檢查 33/33 PASS，
-  截圖驗證高亮/大綱/耗時。待使用者 Mac 實跑確認後 commit。
+  截圖驗證高亮/大綱/耗時。使用者 Mac 實跑正常，已 commit+push。
+- v0.3 完成（2026-12-19）：靜態 HTML/.lean/.md 匯出（toolbar +
+  /export.html|.lean|.md）、TeX 自訂對照表（%% tex: 指令）；
+  檢查 38/38 PASS，minimath 匯出 HTML 截圖驗證渲染。
+  使用者完成 v0.3（2026-12-19）。
+- 逐行解說完成（2026-12-19）：編輯器 hover 高亮行 + 右側解說
+  面板；作者標註 `--@ 解說`（行尾/上一行），無標註自動 pattern
+  解說；匯出 HTML 逐行 data-tip 浮現框（同 geometry2 電子書）。
+  demo/minimath 範例加標註；檢查 42/42 PASS，編輯器與匯出
+  hover 截圖驗證。待使用者 Mac 實跑確認後 commit。

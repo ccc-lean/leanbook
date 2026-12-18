@@ -67,6 +67,27 @@ def main (args : List String) : IO UInt32 := do
     check "ipynb round-trip cell 數" (back.cells.size == 5)
     check "ipynb round-trip mermaid 保留"
       (contains back.cells[0]!.source "```mermaid")
+  -- v0.3 匯出與自訂 TeX 對照表
+  check "exportLean 註解與 code" (contains (exportLean doc) "/-" &&
+    contains (exportLean doc) "def square")
+  check "exportMarkdown fence" (contains (exportMarkdown doc) "```lean" &&
+    contains (exportMarkdown doc) "```mermaid")
+  check "exportHtml 靜態頁" (contains (exportHtml doc) "<title>leanbook</title>" &&
+    contains (exportHtml doc) "mermaid" && contains (exportHtml doc) "katex")
+  check "tex 自訂對照" (leanToTexWith [("MyType", "\\mathcal{M}")]
+    "∀ x : MyType, x = x" == "\\forall x : \\mathcal{M}, x = x")
+  check "tex 指令解析" (texDirectivesOf "%% tex: MyType = \\mathcal{M}" ==
+    [("MyType", "\\mathcal{M}")])
+  -- 逐行解說
+  check "lineNoteOf 行尾標註" (lineNoteOf ["theorem foo : True := trivial  --@ 證明平凡"] 0 ==
+    ("theorem foo : True := trivial", "證明平凡"))
+  check "lineNoteOf 上一行標註" (lineNoteOf ["--@ 這是解說", "def x := 1"] 1 ==
+    ("def x := 1", "這是解說"))
+  let tipDoc : ColabDoc :=
+    { cells := #[{ id := 1, kind := .code, source := "def x := 1  --@ 定義 x" }] }
+  check "exportHtml 逐行 data-tip" (contains (exportHtml tipDoc) "data-tip=\"定義 x\"")
+  check "頁面逐行解說面板" (contains page "line-explain" &&
+    contains page "autoExplain")
   -- assemble
   let mkCell (id : Nat) (kind : CellKind) (source : String) : ColabCell :=
     { id := id, kind := kind, source := source }

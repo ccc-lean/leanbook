@@ -586,4 +586,208 @@ def runCells (doc : ColabDoc) (uptoIdx : Nat) (root : String := ".")
   return { doc with cells, execCounter := counter }
 
 
+/-- 逐行解說 JS（編輯器與匯出 HTML 共用）：自動解說 pattern 與
+    `--@` 作者標註解析。 -/
+def explainJs : String := "// 逐行解說：自動說明（無作者標註時依 pattern 給初學者式解說）
+function autoExplain(line){
+  var t=line.trim();
+  if(!t)return '';
+  if(t.indexOf('--')===0)return '註解：作者寫給人看的說明，Lean 會忽略這一行。';
+  if(/^import\\s/.test(t))return 'import：載入模組「'+t.replace(/^import\\s+/,'')+'」，把裡面的定義和定理拿來用。';
+  if(/^open\\s/.test(t))return 'open：打開命名空間「'+t.replace(/^open\\s+/,'')+'」，之後寫名字不用加前綴。';
+  if(/^namespace\\s/.test(t))return 'namespace：開始一個命名空間，裡面的名字會帶上這個前綴，避免撞名。';
+  if(/^end\\b/.test(t))return 'end：結束目前的命名空間或區塊。';
+  if(/^theorem\\s/.test(t))return 'theorem：宣告一個定理。冒號後面是結論，:= 後面是證明；Lean 會檢查證明真的成立。';
+  if(/^lemma\\s/.test(t))return 'lemma：宣告一個輔助定理（引理），通常是證明大定理時的小步驟。';
+  if(/^def\\s/.test(t))return 'def：定義一個新的函數或概念，:= 後面是它的內容。';
+  if(/^example\\b/.test(t))return 'example：一個不取名字的範例命題，證明它成立但不留下來重用。';
+  if(/^axiom\\s/.test(t))return 'axiom：直接假設存在的東西（原始概念或公理），不定義、不證明。';
+  if(/^inductive\\s/.test(t))return 'inductive：定義一個歸納型別，列出它所有可能的構造方式。';
+  if(/^structure\\s/.test(t))return 'structure：定義一個結構型別，把幾個欄位打包在一起。';
+  if(/^#check\\b/.test(t))return '#check：請 Lean 印出後面東西的型別，檢查自己理解對不對。';
+  if(/^#eval\\b/.test(t))return '#eval：請 Lean 直接計算後面的式子並印出結果。';
+  if(/^\\|\\s/.test(t))return '歸納/模式分支：處理其中一種情況，=> 後面是這個情況的證明或結果。';
+  if(/\\binduction\\b/.test(t))return 'induction：用數學歸納法證明——先證起點，再證「若 n 成立則 n+1 成立」。';
+  if(/\\bcases\\b/.test(t))return 'cases：分情況討論，把所有可能逐一處理。';
+  if(/\\bintro\\b/.test(t))return 'intro：把假設或變數拿進來，給它一個名字，之後證明裡可以用。';
+  if(/\\bexact\\b/.test(t))return 'exact：直接給出證明項，宣稱它正好就是目標；Lean 會核對型別。';
+  if(/\\bapply\\b/.test(t))return 'apply：套用一個定理或規則，把目標化約成它的前提。';
+  if(/\\brw\\b/.test(t))return 'rw：用等式改寫目標，把左邊換成右邊（或反過來）。';
+  if(/\\bsimp\\b/.test(t))return 'simp：請 Lean 用化簡規則自動化簡，常常能直接解決簡單目標。';
+  if(/\\bomega\\b/.test(t))return 'omega：整數/自然數算術的自動證明器，線性不等式與等式交給它。';
+  if(/\\brefine\\b/.test(t))return 'refine：給出證明的大框架，留幾個洞（?_）之後再補。';
+  if(/\\bobtain\\b/.test(t))return 'obtain：把存在量詞或合取的假設拆開，取出裡面的東西並命名。';
+  if(/\\bhave\\b/.test(t))return 'have：先證明一個中間事實，命名後在後面的證明裡使用。';
+  if(/\\bconstructor\\b/.test(t))return 'constructor：目標是合取或結構時，分別證明每個部分。';
+  if(/\\bfun\\b/.test(t)&&/=>/.test(t))return 'fun x => ...：匿名函數，讀作「把 x 送到 ...」。';
+  if(/∀/.test(t))return '∀ 是「對所有」：這句話對每一個這樣的東西都成立。';
+  if(/∃/.test(t))return '∃ 是「存在」：至少有一個這樣的東西滿足後面的條件。';
+  if(/→/.test(t))return '→ 是「蘊含/函數箭頭」：左邊成立（或輸入）時，右邊成立（或輸出）。';
+  if(/∧/.test(t))return '∧ 是「而且」：左右兩邊都要成立。';
+  if(/∨/.test(t))return '∨ 是「或者」：左右至少一邊成立。';
+  if(/↔/.test(t))return '↔ 是「若且唯若」：左右兩邊等價，可以互推。';
+  if(/:=/.test(t))return ':= 後面是定義或證明的內容。';
+  return '';
+}
+// 作者標註：行尾 --@ 解說，或上一行 --@ 解說（套用到下一行）
+function lineNote(lines,idx){
+  var line=lines[idx]||'';
+  var m=line.match(/--@\\s*(.*)$/);
+  if(m&&line.trim().indexOf('--@')!==0)return m[1].trim();
+  if(idx>0){
+    var prev=(lines[idx-1]||'').trim();
+    var pm=prev.match(/^--@\\s*(.*)$/);
+    if(pm)return pm[1].trim();
+  }
+  return '';
+}
+function stripLineNote(line){
+  return line.replace(/\\s*--@.*$/,'');
+}
+"
+
+/-- 解析一行 code 的作者解說：行尾 `--@ 解說`，或上一行 `--@ 解說`。
+    回傳 (去掉標註的 code, 解說)。供匯出 HTML 逐行 data-tip 用。 -/
+def lineNoteOf (lines : List String) (idx : Nat) : String × String :=
+  let line := lines[idx]?.getD ""
+  let trimmed := trimS line
+  if trimmed.startsWith "--@" then
+    (line, "")  -- 標註行本身，匯出時由呼叫端決定略過
+  else
+    match line.splitOn "--@" with
+    | code :: note :: _ => (trimS code, trimS note)
+    | _ =>
+      let prevNote := match idx with
+        | 0 => ""
+        | i + 1 =>
+          let prev := trimS (lines[i]?.getD "")
+          if prev.startsWith "--@" then trimS (prev.drop 3).toString else ""
+      (line, prevNote)
+
+
+/-! ## 匯出：.lean / .md / 靜態 HTML（v0.3） -/
+
+/-- 匯出 .lean：markdown cell 變成區塊註解，code cell 原樣串接
+    （import hoist 去重，沿用 assemble）。 -/
+def exportLean (doc : ColabDoc) : String := Id.run do
+  let mut imports : List String := []
+  for c in doc.cells do
+    if c.kind == .code then
+      for line in c.source.splitOn "\n" do
+        let t := trimS line
+        if t.startsWith "import " && !imports.contains t then
+          imports := imports ++ [t]
+  let mut out := ""
+  if !imports.isEmpty then
+    out := out ++ "\n".intercalate imports ++ "\n\n"
+  for c in doc.cells do
+    match c.kind with
+    | .markdown =>
+      out := out ++ "/-\n" ++ c.source ++ "\n-/\n\n"
+    | .code =>
+      let lines := (c.source.splitOn "\n").map fun line =>
+        if (trimS line).startsWith "import " then "" else line
+      out := out ++ "\n".intercalate lines ++ "\n\n"
+  return out
+
+/-- 匯出 .md：markdown 原樣（TeX/Mermaid 保留），code 用 lean fence，
+    輸出用 text fence。 -/
+def exportMarkdown (doc : ColabDoc) : String := Id.run do
+  let mut out := ""
+  for c in doc.cells do
+    match c.kind with
+    | .markdown => out := out ++ c.source ++ "\n\n"
+    | .code =>
+      out := out ++ "```lean\n" ++ c.source ++ "\n```\n\n"
+      if !c.outText.isEmpty then
+        out := out ++ "```text\n" ++ trimS c.outText ++ "\n```\n\n"
+      if !c.errText.isEmpty then
+        out := out ++ "```text\n" ++ trimS c.errText ++ "\n```\n\n"
+  return out
+
+/-- 文件標題：第一個 markdown 一級標題，否則 leanbook。 -/
+def docTitle (doc : ColabDoc) : String := Id.run do
+  for c in doc.cells do
+    if c.kind == .markdown then
+      for line in c.source.splitOn "\n" do
+        let t := trimS line
+        if t.startsWith "# " then
+          return trimS (t.drop 2).toString
+  return "leanbook"
+
+/-- 匯出靜態 HTML：單一檔案，KaTeX/Mermaid 走 CDN（離線顯示原始碼），
+    讀者不需安裝 Lean。code 以 pre 顯示，輸出原樣嵌入（SVG 渲染）。 -/
+def exportHtml (doc : ColabDoc) : String :=
+  let cellHtml (c : ColabCell) : String :=
+    match c.kind with
+    | .markdown => "<section class=\"md\">" ++ renderMarkdownTex c.source ++ "</section>"
+    | .code =>
+      let lines := c.source.splitOn "\n"
+      let lineHtml := (lines.zipIdx.filterMap fun (line, idx) =>
+        if (trimS line).startsWith "--@" then none
+        else
+          let (code, note) := lineNoteOf lines idx
+          some ("<span class=\"code-line\" tabindex=\"0\"" ++
+            (if note.isEmpty then ""
+             else " data-tip=\"" ++ escapeHtml note ++ "\"") ++
+            ">" ++ escapeHtml code ++ "</span>")).toArray
+      "<section class=\"code-cell\"><pre class=\"nb-code\"><code>" ++
+      "".intercalate lineHtml.toList ++ "</code></pre>" ++
+      (if c.outText.isEmpty then ""
+       else if (c.outText.splitOn "<svg").length > 1 then
+         "<div class=\"out\">" ++ c.outText ++ "</div>"
+       else "<div class=\"out\"><pre>" ++ escapeHtml c.outText ++ "</pre></div>") ++
+      (if c.errText.isEmpty then ""
+       else "<div class=\"out err\"><pre>" ++ escapeHtml c.errText ++ "</pre></div>") ++
+      "</section>"
+  "<!DOCTYPE html>\n<html lang=\"zh-Hant\"><head><meta charset=\"utf-8\">" ++
+  "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" ++
+  "<title>" ++ escapeHtml (docTitle doc) ++ "</title>" ++
+  "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css\">" ++
+  "<script defer src=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js\"></script>" ++
+  "<script defer src=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js\"></script>" ++
+  "<script defer src=\"https://cdn.jsdelivr.net/npm/mermaid@10.9.3/dist/mermaid.min.js\"></script>" ++
+  "<style>body{margin:0;font-family:-apple-system,'Segoe UI','Noto Sans TC',sans-serif;color:#1a1a2e}" ++
+  "main{max-width:860px;margin:0 auto;padding:24px 20px 80px;line-height:1.65}" ++
+  ".nb-code{background:#fbfbfc;border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;overflow-x:auto;" ++
+  "font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.93rem;line-height:1.55}" ++
+  ".out{border-left:3px solid #4C72B0;padding:6px 14px;margin:8px 0;background:#f7f8fa}" ++
+  ".out pre{margin:0;white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:.9rem}" ++
+  ".out.err{border-left-color:#b91c1c;background:#fef2f2;color:#b91c1c}" ++
+  ".math.display{text-align:center;margin:14px 0;overflow-x:auto}" ++
+  ".mermaid{text-align:center;margin:14px 0;overflow-x:auto}" ++
+  "table{border-collapse:collapse}th,td{border:1px solid #e5e7eb;padding:6px 12px}" ++
+  "footer{color:#6b7280;font-size:.85rem;margin-top:48px;border-top:1px solid #e5e7eb;padding-top:12px}" ++
+  ".code-line{display:block;padding:0 6px;margin:0 -6px;border-radius:4px;min-height:1.55em;white-space:pre-wrap}" ++
+  ".code-line:hover,.code-line:focus{background:#fef9c3;outline:none}" ++
+  "#line-tip{position:fixed;z-index:50;max-width:420px;background:#1a1a2e;color:#fff;" ++
+  "padding:10px 14px;border-radius:8px;font-size:.92rem;line-height:1.55;pointer-events:none;" ++
+  "opacity:0;transition:opacity .15s;box-shadow:0 8px 24px rgba(0,0,0,.25)}" ++
+  "#line-tip.show{opacity:1}</style>" ++
+  "</head><body><main>" ++
+  "".intercalate (doc.cells.map cellHtml).toList ++
+  "<footer>由 leanbook 匯出</footer></main><div id=\"line-tip\" role=\"tooltip\"></div>" ++
+  "<script>" ++ explainJs ++
+  "var tip=document.getElementById('line-tip');" ++
+  "document.querySelectorAll('.code-line').forEach(function(el){" ++
+  "function show(){" ++
+  "var note=el.getAttribute('data-tip')||autoExplain(el.textContent);" ++
+  "if(!note){tip.classList.remove('show');return;}" ++
+  "tip.textContent=note;tip.classList.add('show');" ++
+  "var r=el.getBoundingClientRect();" ++
+  "tip.style.left=Math.min(r.left,window.innerWidth-440)+'px';" ++
+  "tip.style.top=(r.bottom+8)+'px';}" ++
+  "el.addEventListener('mouseenter',show);" ++
+  "el.addEventListener('focus',show);" ++
+  "el.addEventListener('mouseleave',function(){tip.classList.remove('show');});" ++
+  "el.addEventListener('blur',function(){tip.classList.remove('show');});});" ++
+  "document.addEventListener('DOMContentLoaded',function(){" ++
+  "if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[" ++
+  "{left:'\\\\[',right:'\\\\]',display:true},{left:'\\\\(',right:'\\\\)',display:false}],throwOnError:false});}" ++
+  "if(window.mermaid){try{mermaid.initialize({startOnLoad:false,securityLevel:'strict'});" ++
+  "var p=mermaid.run({querySelector:'.mermaid'});if(p&&p.catch)p.catch(function(e){});}catch(e){}}" ++
+  "});</script></body></html>\n"
+
+
+
 end Leanbook

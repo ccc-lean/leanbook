@@ -66,6 +66,11 @@ blockquote{border-left:3px solid var(--border);margin:10px 0;padding:2px 14px;co
 .outline summary{cursor:pointer;font-weight:600;font-size:.9rem}
 .outline a{color:var(--accent);text-decoration:none}
 .outline li{margin:3px 0}
+.line-hl{position:absolute;left:0;right:0;background:rgba(254,249,195,.85);pointer-events:none;display:none;z-index:0}
+#line-explain-code{font-family:ui-monospace,Menlo,monospace;font-size:.82rem;color:var(--muted);word-break:break-all;margin:6px 0}
+#line-explain{line-height:1.6;font-size:.93rem}
+.explain-author{color:var(--fg)}
+.explain-auto{color:#374151}
 "
 
 private def leanbookJs : String := "
@@ -292,6 +297,42 @@ function foldCell(id){
 }
 "
 
+
+/-- 逐行解說 hover JS（編輯器）。 -/
+private def hoverJs : String := "// 逐行解說：hover code 行 → 高亮該行 + 右側面板顯示解說
+document.querySelectorAll('textarea.code').forEach(function(ta){
+  var id=ta.id.replace('src-','');
+  var hlBar=document.getElementById('line-hl-'+id);
+  ta.addEventListener('mousemove',function(e){
+    var style=getComputedStyle(ta);
+    var lineHeight=parseFloat(style.lineHeight)||23;
+    var padTop=parseFloat(style.paddingTop)||12;
+    var rect=ta.getBoundingClientRect();
+    var y=e.clientY-rect.top-padTop+ta.scrollTop;
+    var idx=Math.floor(y/lineHeight);
+    var lines=ta.value.split('\\n');
+    if(idx<0||idx>=lines.length)return;
+    if(hlBar){
+      hlBar.style.display='block';
+      hlBar.style.top=(padTop+idx*lineHeight-ta.scrollTop)+'px';
+      hlBar.style.height=lineHeight+'px';
+    }
+    var note=lineNote(lines,idx);
+    var auto=note?'':autoExplain(stripLineNote(lines[idx]));
+    var box=document.getElementById('line-explain');
+    var codeBox=document.getElementById('line-explain-code');
+    if(box){
+      box.textContent=note||auto||'（這一行還沒有解說；在行尾加 --@ 解說 即可）';
+      box.className=note?'explain-author':'explain-auto';
+    }
+    if(codeBox)codeBox.textContent=(idx+1)+': '+stripLineNote(lines[idx]).trim();
+  });
+  ta.addEventListener('mouseleave',function(){
+    if(hlBar)hlBar.style.display='none';
+  });
+});
+"
+
 /-- cell 輸出渲染：互動圖（rplot 標記區塊）與靜態 SVG 以 HTML 原樣嵌入，
     其餘文字跳脫後以 `<pre>` 顯示（圖前後的文字不再被當 HTML）。 -/
 private def renderOutput (c : ColabCell) : String :=
@@ -348,7 +389,7 @@ private def renderCell (c : ColabCell) : String :=
     s!"<button name=\"action\" value=\"del:{c.id}\" class=\"ghost\" title=\"刪除\">✕</button></div>"
   let body := match c.kind with
     | .code =>
-      s!"<div class=\"code-wrap\"><pre class=\"code-hl\" id=\"hl-{c.id}\" aria-hidden=\"true\"></pre><textarea class=\"code\" id=\"src-{c.id}\" name=\"src_{c.id}\" rows=\"{rows}\" spellcheck=\"false\">{escapeHtml c.source}</textarea></div>"
+      s!"<div class=\"code-wrap\"><div class=\"line-hl\" id=\"line-hl-{c.id}\"></div><pre class=\"code-hl\" id=\"hl-{c.id}\" aria-hidden=\"true\"></pre><textarea class=\"code\" id=\"src-{c.id}\" name=\"src_{c.id}\" rows=\"{rows}\" spellcheck=\"false\">{escapeHtml c.source}</textarea></div>"
     | .markdown =>
       s!"<div class=\"preview\" id=\"pv-{c.id}\" ondblclick=\"toggleEdit({c.id})\">{renderMarkdownTex c.source}</div>" ++
       s!"<textarea id=\"src-{c.id}\" name=\"src_{c.id}\" rows=\"{rows}\" style=\"display:none\" spellcheck=\"false\">{escapeHtml c.source}</textarea>"
@@ -359,7 +400,13 @@ private def renderCell (c : ColabCell) : String :=
 
 /-- 框選轉 TeX 面板（右側 sticky；JS 框選 code 後填入）。 -/
 private def texPanelHtml : String :=
-  "<aside id=\"tex-panel\"><h3>框選 → TeX</h3>" ++
+  "<aside id=\"tex-panel\"><h3>逐行解說</h3>" ++
+  "<div class=\"hint\">滑鼠移到 code 某一行，這裡顯示該行解說。" ++
+  "作者可用 <code>--@ 解說</code> 標註（行尾或上一行），沒標註的行自動說明。</div>" ++
+  "<div id=\"line-explain-code\"></div>" ++
+  "<div id=\"line-explain\">（把滑鼠移到 code 上）</div>" ++
+  "<hr style=\"border:none;border-top:1px solid var(--border);margin:16px 0\">" ++
+  "<h3>框選 → TeX</h3>" ++
   "<div class=\"hint\">在 code cell 框選一段 Lean（定理敘述、型別、表達式），" ++
   "這裡會顯示對應的數學 TeX。輸入 <code>\\forall</code> 後按 Tab 可轉成 ∀。</div>" ++
   "<div id=\"tex-render\"></div>" ++
@@ -420,6 +467,9 @@ def renderLeanbookPage (doc : ColabDoc) (path : String) (msg : String := "")
   "<button name=\"action\" value=\"save\" class=\"ghost\">儲存</button>" ++
   "<button name=\"action\" value=\"open\" class=\"ghost\">開啟</button>" ++
   "<a class=\"nb-btn\" href=\"/export.ipynb\">匯出 .ipynb</a>" ++
+  "<a class=\"nb-btn\" href=\"/export.html\">匯出 HTML</a>" ++
+  "<a class=\"nb-btn\" href=\"/export.lean\">匯出 .lean</a>" ++
+  "<a class=\"nb-btn\" href=\"/export.md\">匯出 .md</a>" ++
   "<label class=\"nb-btn\">匯入<input type=\"file\" accept=\".ipynb\" style=\"display:none\" onchange=\"importFile(this)\"></label>" ++
   "<input type=\"hidden\" id=\"import-data\" name=\"import_data\" value=\"\">" ++
   "<input type=\"hidden\" id=\"import-name\" name=\"import_name\" value=\"\">" ++
@@ -427,7 +477,7 @@ def renderLeanbookPage (doc : ColabDoc) (path : String) (msg : String := "")
   "</div>" ++ msgHtml ++ outlineHtml doc ++
   "".intercalate (doc.cells.map renderCell).toList ++
   "</div>" ++ texPanelHtml ++ "</div></form>" ++
-  s!"<script>{leanbookJs}</script></body></html>"
+  "<script>" ++ leanbookJs ++ explainJs ++ hoverJs ++ "</script></body></html>"
 
 /-- 從表單同步所有 cell 原始碼回文件。 -/
 def syncSources (doc : ColabDoc) (form : List (String × String)) : ColabDoc :=
@@ -709,6 +759,27 @@ private def handleGet (st : ServerState) (path : String)
       | none => exportIpynb ColabDoc.demo
     return { body := data, contentType := "application/x-ipynb+json",
              disposition := some "attachment; filename=\"notebook.ipynb\"" }
+  | "/export.html" =>
+    let (doc, _) ← st.doc.get
+    let data := match doc with
+      | some d => exportHtml d
+      | none => exportHtml ColabDoc.demo
+    return { body := data,
+             disposition := some "attachment; filename=\"notebook.html\"" }
+  | "/export.lean" =>
+    let (doc, _) ← st.doc.get
+    let data := match doc with
+      | some d => exportLean d
+      | none => exportLean ColabDoc.demo
+    return { body := data, contentType := "text/plain; charset=utf-8",
+             disposition := some "attachment; filename=\"notebook.lean\"" }
+  | "/export.md" =>
+    let (doc, _) ← st.doc.get
+    let data := match doc with
+      | some d => exportMarkdown d
+      | none => exportMarkdown ColabDoc.demo
+    return { body := data, contentType := "text/markdown; charset=utf-8",
+             disposition := some "attachment; filename=\"notebook.md\"" }
   | "/browse" =>
     match ← st.browseDir.get with
     | none => pageReply st
@@ -753,8 +824,12 @@ instance : Std.Http.Server.Handler LeanbookHandler where
           (maximumSize := some (16 * 1024 * 1024))
         if path == "/api/tex" then
           let text := (formGet (parseForm body) "text").getD ""
+          let (docOpt, _) ← self.st.doc.get
+          let table := match docOpt with
+            | some d => d.cells.toList.flatMap (texDirectivesOf ·.source)
+            | none => []
           pure (jsonReply (Json.mkObj
-            [("tex", Json.str (leanToTex text))]).compress)
+            [("tex", Json.str (leanToTexWith table text))]).compress)
         else
           handlePost self.st body
       | .get => handleGet self.st path query

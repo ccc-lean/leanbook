@@ -40,7 +40,17 @@ lake build
 ## 操作
 
 - cell 左上 ▶ 執行該 cell；toolbar 可全部執行、新增 code/markdown
-  cell、清除輸出、重啟/中斷 kernel、儲存/開啟/匯出/匯入 ipynb。
+  cell、清除輸出、重啟/中斷 kernel、儲存/開啟/匯入 ipynb。
+- **匯出（v0.3）**：toolbar 可匯出 `.ipynb`、靜態 HTML（單一檔案，
+  KaTeX/Mermaid 走 CDN，讀者不需安裝 Lean）、`.lean`（markdown 變
+  區塊註解、import hoist）、`.md`（TeX/Mermaid 保留、code fence）。
+- **逐行解說**：滑鼠移到 code 某一行，該行高亮、右側面板顯示
+  解說。作者在行尾或上一行寫 `--@ 解說` 標註；沒標註的行依
+  pattern 自動說明（theorem/def/induction/simp/omega/#check 等
+  初學者式解說）。匯出 HTML 時 code 逐行帶解說，hover 浮現
+  解說框（同 geometry 電子書），標註不顯示在 code 裡。
+- **TeX 自訂對照表（v0.3）**：任一 cell 寫一行
+  `%% tex: MyType = \mathcal{M}`，框選轉換時 MyType 會換成該 TeX。
 - **框選轉 TeX**：在 code cell 框選一段 Lean（定理敘述、型別、
   表達式），右側面板顯示 KaTeX 渲染的數學式與 TeX 原始碼，
   可複製，或一鍵插入為下方 Markdown cell（`$$...$$`）。
