@@ -149,7 +149,7 @@ TeX 轉換（D4，`Leanbook/Tex.lean`，純函數、可單元測試）：
   （cccuser：`lake build && ./.lake/build/bin/leanbook --port 8765`）；
 - leanai 原目錄不動（抽取是複製，不是搬移刪除）。
 
-### v0.2 — 編輯體驗強化
+### v0.2 — 編輯體驗強化（已完成，2026-12-19）
 
 - code cell 語法高亮（overlay 渲染，維持 textarea 編輯）；
 - 鍵盤：Shift+Enter 執行並跳下一 cell、Ctrl+Enter 執行；
@@ -211,4 +211,11 @@ TeX 轉換（D4，`Leanbook/Tex.lean`，純函數、可單元測試）：
   logic 模組）為 root 實跑 `examples/minimath.ipynb` 全部執行無錯誤，
   Mermaid 與 KaTeX 渲染截圖驗證（VM 內 CDN 受 proxy 限制，截圖以
   本機下載的同版本 KaTeX/Mermaid 檔案驗證渲染邏輯；Mac 上走 CDN）。
-- 待使用者 Mac 驗證：`lake build`、啟動、CDN 載入、框選 TeX 體感。
+- Mac 驗證（2026-12-19）：使用者實跑成功，Mermaid/KaTeX CDN 渲染
+  正常，框選 TeX 面板與插入 Markdown cell 可用；v0.1 已 commit。
+  過程中移除 minimath lakefile 的過期 mathlib require（manifest
+  packages 為空、模組不依賴 Mathlib），使用者 lake update/build 後
+  minimath notebook 可執行。
+- v0.2 完成（2026-12-19）：語法高亮 overlay、Shift/Ctrl+Enter、
+  cell 摺疊、文件大綱、dirty 提示、執行耗時；檢查 33/33 PASS，
+  截圖驗證高亮/大綱/耗時。待使用者 Mac 實跑確認後 commit。

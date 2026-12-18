@@ -47,6 +47,9 @@ lake build
 - **Mermaid**：Markdown cell 的 ```` ```mermaid ```` 區塊渲染成圖。
 - **Unicode 輸入**：輸入 `\forall`、`\alpha`、`\to`、`\in` 等後按
   Tab 轉成 ∀、α、→、∈。
+- **編輯體驗（v0.2）**：code 語法高亮、Shift+Enter 執行並跳下一
+  cell、Ctrl/Cmd+Enter 執行本 cell、cell 摺疊（▾ 按鈕）、文件
+  大綱（markdown 標題連結）、已修改未執行提示、執行耗時顯示。
 - Markdown 支援標題/粗斜/code/清單/連結/表格/引用/分隔線與
   `$...$`、`$$...$$` TeX（KaTeX CDN；離線顯示原始 TeX）。
 

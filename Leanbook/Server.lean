@@ -56,6 +56,16 @@ blockquote{border-left:3px solid var(--border);margin:10px 0;padding:2px 14px;co
 #tex-panel .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .mermaid{text-align:center;margin:14px 0;overflow-x:auto}
 @media(max-width:900px){.nb-layout{flex-direction:column}#tex-panel{width:auto;position:static}}
+.code-wrap{position:relative;background:#fbfbfc}
+.code-hl{position:absolute;inset:0;margin:0;padding:12px 14px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:.95rem;line-height:1.55;white-space:pre-wrap;word-break:break-word;overflow:hidden;pointer-events:none;color:var(--fg)}
+.cell textarea.code{position:relative;z-index:1;background:transparent;color:transparent;caret-color:#1a1a2e}
+.cell textarea.code::selection{background:rgba(76,114,176,.30)}
+.tok-kw{color:#7c3aed;font-weight:600}.tok-str{color:#b45309}.tok-com{color:#9ca3af;font-style:italic}.tok-num{color:#0369a1}.tok-cmd{color:#be185d}
+.dirty{color:#d97706;font-size:.8rem;font-weight:600}
+.outline{border:1px solid var(--border);border-radius:8px;padding:8px 14px;margin:12px 0;background:var(--side)}
+.outline summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.outline a{color:var(--accent);text-decoration:none}
+.outline li{margin:3px 0}
 "
 
 private def leanbookJs : String := "
@@ -205,6 +215,81 @@ document.addEventListener('keydown',function(e){
   ta.setRangeText(unicodeMap[m[1]],start,ta.selectionStart,'end');
   ta.dispatchEvent(new Event('input',{bubbles:true}));
 });
+// v0.2: 語法高亮 overlay
+function escapeHtmlJs(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function highlightLean(src){
+  var re=/(--[^\\n]*)|(\"(?:[^\"\\\\]|\\\\.)*\")|(#\\w+)|\\b(theorem|lemma|def|example|inductive|structure|class|instance|namespace|end|open|import|variable|axiom|abbrev|where|match|with|fun|let|in|if|then|else|do|return|by|intro|exact|apply|rw|simp|omega|induction|cases|constructor|refine|obtain|have|show|forall|exists|Prop|Type|Sort)\\b|\\b(\\d+(?:\\.\\d+)?)\\b/g;
+  return escapeHtmlJs(src).replace(re,function(m,com,str,cmd,kw,num){
+    if(com)return '<span class=\"tok-com\">'+m+'</span>';
+    if(str)return '<span class=\"tok-str\">'+m+'</span>';
+    if(cmd)return '<span class=\"tok-cmd\">'+m+'</span>';
+    if(kw)return '<span class=\"tok-kw\">'+m+'</span>';
+    if(num)return '<span class=\"tok-num\">'+m+'</span>';
+    return m;
+  });
+}
+function syncHighlight(ta){
+  var hl=document.getElementById('hl-'+ta.id.replace('src-',''));
+  if(!hl)return;
+  hl.innerHTML=highlightLean(ta.value)+'\\n';
+  hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft;
+}
+function markDirty(ta){
+  var dot=document.getElementById('dirty-'+ta.id.replace('src-',''));
+  if(dot)dot.style.display=(ta.value!==ta.defaultValue)?'':'none';
+}
+document.querySelectorAll('textarea.code').forEach(function(ta){
+  syncHighlight(ta);
+  ta.addEventListener('input',function(){syncHighlight(ta);markDirty(ta);});
+  ta.addEventListener('scroll',function(){syncHighlight(ta);});
+});
+document.querySelectorAll('textarea:not(.code)').forEach(function(ta){
+  ta.addEventListener('input',function(){markDirty(ta);});
+});
+// v0.2: Shift+Enter 執行並跳下一 cell；Ctrl/Cmd+Enter 執行本 cell
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter'||(!e.shiftKey&&!e.ctrlKey&&!e.metaKey))return;
+  var ta=document.activeElement;
+  if(!ta||ta.tagName!=='TEXTAREA'||!ta.classList.contains('code'))return;
+  e.preventDefault();
+  var id=ta.id.replace('src-','');
+  var focusId=ta.id;
+  if(e.shiftKey){
+    var all=Array.prototype.slice.call(document.querySelectorAll('textarea[id^=\"src-\"]'));
+    var idx=all.indexOf(ta);
+    if(idx>=0&&idx+1<all.length)focusId=all[idx+1].id;
+  }
+  try{sessionStorage.setItem('leanbook-focus',focusId);}catch(err){}
+  var btn=document.querySelector('button[name=\"action\"][value=\"run:'+id+'\"]');
+  if(btn&&ta.form)ta.form.requestSubmit(btn);
+});
+document.addEventListener('DOMContentLoaded',function(){
+  try{
+    var fid=sessionStorage.getItem('leanbook-focus');
+    if(fid){
+      sessionStorage.removeItem('leanbook-focus');
+      var el=document.getElementById(fid);
+      if(el){el.focus();}
+    }
+    document.querySelectorAll('.cell').forEach(function(cell){
+      var id=cell.id.replace('cell-','');
+      if(sessionStorage.getItem('leanbook-fold-'+id)==='1'){
+        var body=document.getElementById('body-'+id);
+        if(body)body.style.display='none';
+      }
+    });
+  }catch(err){}
+});
+// v0.2: cell 摺疊
+function foldCell(id){
+  var body=document.getElementById('body-'+id);
+  if(!body)return;
+  var folded=body.style.display==='none';
+  body.style.display=folded?'':'none';
+  try{sessionStorage.setItem('leanbook-fold-'+id,folded?'0':'1');}catch(err){}
+}
 "
 
 /-- cell 輸出渲染：互動圖（rplot 標記區塊）與靜態 SVG 以 HTML 原樣嵌入，
@@ -248,7 +333,9 @@ private def renderCell (c : ColabCell) : String :=
     (match c.kind with
      | .code => "Lean" ++ (match c.execCount with
          | some n => s!" [{n}]" | none => "")
-     | .markdown => "Markdown / TeX") ++ "</span>" ++
+     | .markdown => "Markdown / TeX") ++
+    s!" <span class=\"dirty\" id=\"dirty-{c.id}\" style=\"display:none\">● 已修改未執行</span></span>" ++
+    s!"<button type=\"button\" class=\"ghost\" onclick=\"foldCell({c.id})\" title=\"摺疊/展開\">▾</button>" ++
     (match c.kind with
      | .code => s!"<button name=\"action\" value=\"run:{c.id}\" title=\"執行到此 cell\">▶ 執行</button>"
      | .markdown =>
@@ -261,11 +348,13 @@ private def renderCell (c : ColabCell) : String :=
     s!"<button name=\"action\" value=\"del:{c.id}\" class=\"ghost\" title=\"刪除\">✕</button></div>"
   let body := match c.kind with
     | .code =>
-      s!"<textarea class=\"code\" id=\"src-{c.id}\" name=\"src_{c.id}\" rows=\"{rows}\" spellcheck=\"false\">{escapeHtml c.source}</textarea>"
+      s!"<div class=\"code-wrap\"><pre class=\"code-hl\" id=\"hl-{c.id}\" aria-hidden=\"true\"></pre><textarea class=\"code\" id=\"src-{c.id}\" name=\"src_{c.id}\" rows=\"{rows}\" spellcheck=\"false\">{escapeHtml c.source}</textarea></div>"
     | .markdown =>
       s!"<div class=\"preview\" id=\"pv-{c.id}\" ondblclick=\"toggleEdit({c.id})\">{renderMarkdownTex c.source}</div>" ++
       s!"<textarea id=\"src-{c.id}\" name=\"src_{c.id}\" rows=\"{rows}\" style=\"display:none\" spellcheck=\"false\">{escapeHtml c.source}</textarea>"
-  "<section class=\"cell\">" ++ head ++ body ++ renderOutput c ++ "</section>"
+  s!"<section class=\"cell\" id=\"cell-{c.id}\">" ++ head ++
+  s!"<div class=\"cell-body\" id=\"body-{c.id}\">" ++ body ++ renderOutput c ++
+  "</div></section>"
 
 
 /-- 框選轉 TeX 面板（右側 sticky；JS 框選 code 後填入）。 -/
@@ -280,6 +369,24 @@ private def texPanelHtml : String :=
   "<button type=\"button\" class=\"ghost\" id=\"tex-copy\" style=\"display:none\" onclick=\"copyTex()\">複製 TeX</button>" ++
   "<button class=\"ghost\" id=\"tex-insert\" name=\"action\" value=\"inserttex:0\" style=\"display:none\">插入 Markdown cell</button>" ++
   "</div></aside>"
+
+
+/-- 文件大綱：markdown 標題 → cell 錨點連結。 -/
+private def outlineHtml (doc : ColabDoc) : String :=
+  let items := doc.cells.toList.filterMap fun c =>
+    if c.kind != .markdown then none
+    else
+      let heads := (c.source.splitOn "\n").filterMap fun line =>
+        let t := trimS line
+        if t.startsWith "#" then
+          let text := trimS ((t.dropWhile (· == '#')).toString)
+          if text.isEmpty then none
+          else some (s!"<li><a href=\"#cell-{c.id}\">{escapeHtml text}</a></li>")
+        else none
+      if heads.isEmpty then none else some ("".intercalate heads)
+  if items.isEmpty then ""
+  else "<details class=\"outline\"><summary>文件大綱</summary><ul>" ++
+    "".intercalate items ++ "</ul></details>"
 
 /-- 整頁 HTML（KaTeX 經 CDN，離線時顯示原始 TeX）。 -/
 def renderLeanbookPage (doc : ColabDoc) (path : String) (msg : String := "")
@@ -317,7 +424,7 @@ def renderLeanbookPage (doc : ColabDoc) (path : String) (msg : String := "")
   "<input type=\"hidden\" id=\"import-data\" name=\"import_data\" value=\"\">" ++
   "<input type=\"hidden\" id=\"import-name\" name=\"import_name\" value=\"\">" ++
   "<button id=\"import-btn\" name=\"action\" value=\"import\" style=\"display:none\"></button>" ++
-  "</div>" ++ msgHtml ++
+  "</div>" ++ msgHtml ++ outlineHtml doc ++
   "".intercalate (doc.cells.map renderCell).toList ++
   "</div>" ++ texPanelHtml ++ "</div></form>" ++
   s!"<script>{leanbookJs}</script></body></html>"
@@ -519,11 +626,17 @@ private def handlePost (st : ServerState) (body : String) : IO Reply := do
     (d.cells.findIdx? (·.id == id)).getD 0
   match verb with
   | "run" =>
+    let t0 ← IO.monoMsNow
     let (doc', msg) ← runCellKernel st.session doc (idxOf doc argId) st.root
-    st.doc.set (some doc', path); pageReply st msg
+    let dt := (← IO.monoMsNow) - t0
+    st.doc.set (some doc', path)
+    pageReply st (msg ++ s!"（執行耗時 {dt} ms）")
   | "runall" =>
+    let t0 ← IO.monoMsNow
     let (doc', msg) ← runAllKernel st.session doc st.root
-    st.doc.set (some doc', path); pageReply st msg
+    let dt := (← IO.monoMsNow) - t0
+    st.doc.set (some doc', path)
+    pageReply st (msg ++ s!"（全部執行耗時 {dt} ms）")
   | "restart" =>
     match ← st.session.restart (docImports doc) with
     | .ok () =>

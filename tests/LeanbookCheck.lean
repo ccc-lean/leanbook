@@ -52,6 +52,12 @@ def main (args : List String) : IO UInt32 := do
   check "tex 下標" (leanToTex "a₁ + bₙ" == "a_{1} + b_{n}")
   check "tex goal aligned" (contains (leanToTex "h : x > 0\n⊢ x + 1 > 1")
     "aligned")
+  -- v0.2 頁面：高亮 overlay、大綱、摺疊、dirty、快捷鍵
+  let page := renderLeanbookPage doc "" "" "" none
+  check "v0.2 高亮 overlay" (contains page "code-hl" && contains page "highlightLean")
+  check "v0.2 文件大綱" (contains page "文件大綱" && contains page "#cell-1")
+  check "v0.2 摺疊與 dirty" (contains page "foldCell" && contains page "dirty-2")
+  check "v0.2 快捷鍵" (contains page "leanbook-focus")
   -- ipynb round-trip
   let ipynb := exportIpynb doc
   check "ipynb nbformat" (contains ipynb "\"nbformat\": 4")
