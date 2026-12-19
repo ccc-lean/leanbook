@@ -258,14 +258,9 @@ def canvasHtml (port : Nat) (title drawJs : String) : IO String := do
     "if(ws.readyState===1)ws.send(cmd);};" ++
     "})();</script></div>\n<!--leanbook-html:end-->"
 
-/-- live 模式主迴圈：先印出 canvas HTML 區塊，再等瀏覽器連入，
-    之後每 `delayMs` 推一幀（nextFrame），同時接收控制字串（onCmd）。
-    nextFrame 回傳 none、收到 "stop" 或瀏覽器斷線時結束。 -/
-partial def serveCanvas (port : Nat) (title drawJs : String)
+partial def serveCanvasLoop (port : Nat)
     (nextFrame : IO (Option String)) (onCmd : String → IO Unit)
-    (delayMs : Nat := 40) : IO Unit := do
-  IO.println (← canvasHtml port title drawJs)
-  IO.println s!"live canvas: ws://127.0.0.1:{port}/ 等待瀏覽器連線…"
+    (delayMs : Nat) : IO Unit := do
   let conn ← acceptWs port
   let stopped ← IO.mkRef false
   let _recvTask ← IO.asTask do
@@ -299,5 +294,23 @@ partial def serveCanvas (port : Nat) (title drawJs : String)
   catch _ =>
     pure ()
   IO.println "live canvas 結束"
+
+/-- live 模式主迴圈：先印出 canvas HTML 區塊，再等瀏覽器連入，
+    之後每 `delayMs` 推一幀（nextFrame），同時接收控制字串（onCmd）。
+    nextFrame 回傳 none、收到 "stop" 或瀏覽器斷線時結束。 -/
+partial def serveCanvasStart (port : Nat) (title drawJs : String)
+    (nextFrame : IO (Option String)) (onCmd : String → IO Unit)
+    (delayMs : Nat := 40) : IO Unit := do
+  IO.println (← canvasHtml port title drawJs)
+  IO.println s!"live canvas: ws://127.0.0.1:{port}/ 等待瀏覽器連線…"
+  -- 背景 task 常駐推幀，cell 立即返回，輸出區 canvas 才會顯示並連上來
+  let _task ← IO.asTask (prio := .dedicated) do
+    serveCanvasLoop port nextFrame onCmd delayMs
+  pure ()
+
+def serveCanvas (port : Nat) (title drawJs : String)
+    (nextFrame : IO (Option String)) (onCmd : String → IO Unit)
+    (delayMs : Nat := 40) : IO Unit :=
+  serveCanvasStart port title drawJs nextFrame onCmd delayMs
 
 end Leanbook.Live
