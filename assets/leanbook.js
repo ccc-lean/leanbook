@@ -263,6 +263,14 @@ document.addEventListener('submit',function(e){
     var newBar=doc2.querySelector('.nb-toolbar');
     var oldBar=document.querySelector('.nb-toolbar');
     if(newBar&&oldBar)oldBar.innerHTML=newBar.innerHTML;
+    // 清掉舊輸出動畫的計時器（DOM 已換掉，舊 interval 會找不到元素報錯）
+    for(var i=1;i<10000;i++)clearInterval(i);
+    // 輸出區 HTML 區塊的 script（canvas 動畫等）：innerHTML 插入不會執行，手動重跑
+    document.querySelectorAll('#nb-main .out script').forEach(function(old){
+      var sc=document.createElement('script');
+      sc.textContent='(function(){'+old.textContent+'})();';
+      old.parentNode.replaceChild(sc,old);
+    });
     if(typeof initCells==='function')initCells();
     if(typeof initHover==='function')initHover();
     renderAll();

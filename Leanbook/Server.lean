@@ -39,7 +39,7 @@ private def renderOutput (c : ColabCell) : String :=
     let mut fuel := 64
     while fuel > 0 do
       fuel := fuel - 1
-      match extractRplotHtml rest with
+      match (extractRplotHtml rest).or (extractLeanbookHtml rest) with
       | some (before, block, after) =>
         acc := acc ++ pre before ++ block
         rest := after
@@ -50,7 +50,7 @@ private def renderOutput (c : ColabCell) : String :=
     return acc
   let outHtml :=
     if c.outText.isEmpty then ""
-    else if (extractRplotHtml c.outText).isSome then
+    else if (extractRplotHtml c.outText).isSome || (extractLeanbookHtml c.outText).isSome then
       "<div class=\"out\">" ++ renderMixed c.outText ++ "</div>"
     else if (c.outText.splitOn "<svg").length > 1 then
       "<div class=\"out\">" ++ c.outText ++ "</div>"
@@ -377,6 +377,8 @@ private def loadAssets : IO (String × String) := do
   let exe ← IO.appPath
   let candidates : List System.FilePath :=
     [cwd / "assets",
+     cwd / ".." / "assets",
+     cwd / ".." / ".." / "assets",
      exe.parent.getD "." / ".." / ".." / ".." / "assets",
      exe.parent.getD "." / "assets"]
   for dir in candidates do

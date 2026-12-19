@@ -302,6 +302,23 @@ def sourceLines (s : String) : Json :=
     Json.arr (lines.toArray.mapIdx fun i l =>
       Json.str (if i + 1 < lines.length then l ++ "\n" else l))
 
+/-- 抽出 `<!--leanbook-html:start-->...<!--leanbook-html:end-->` HTML 區塊
+    （canvas 動畫重播等），回傳（前文, 區塊含標記, 後文）。 -/
+def extractLeanbookHtml (s : String) : Option (String × String × String) :=
+  match s.splitOn "<!--leanbook-html:start-->" with
+  | before :: rest =>
+    if rest.isEmpty then none
+    else
+      let joined := "<!--leanbook-html:start-->".intercalate rest
+      match joined.splitOn "<!--leanbook-html:end-->" with
+      | body :: after =>
+        if after.isEmpty then none
+        else some (before,
+          "<!--leanbook-html:start-->" ++ body ++ "<!--leanbook-html:end-->",
+          "<!--leanbook-html:end-->".intercalate after)
+      | [] => none
+  | [] => none
+
 /-- 抽出 `<!--rplot-i:start-->...<!--rplot-i:end-->` 互動圖區塊
     （`RPlot.Plot.toHtml` 的標記），回傳（前文, 區塊含標記, 後文）。 -/
 def extractRplotHtml (s : String) : Option (String × String × String) :=
