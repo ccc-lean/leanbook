@@ -250,6 +250,32 @@ TeX 轉換（D4，`Leanbook/Tex.lean`，純函數、可單元測試）：
 - 撞名自動重啟重播（2026-12-19，使用者選 A）：單一 cell 重跑
   遇 `already been declared` 時自動重啟 kernel、重播前面
   cell、再執行這一格，接近 Colab 改了重跑。
-- 待辦：上述批次 commit+push 後發布 rupm
-  （`rupm install lean:leanbook`）並以 search API 驗證；
-  minimath repo 的 geometry-book.ipynb 另行 commit。
+- rupm 發布與全域模組（2026-12-19）：leanbook 已發布 rupm
+  `lean:leanbook`（`rupm install lean:leanbook --bin` 裝執行檔，
+  search API 驗證）；rupm 2.16.0 新增全域函式庫註冊
+  （`rupm install lean:<套件> --lib [模組]`、`lean-register`、
+  `list --lib`、`lean-path`），leanbook kernel 啟動前合併
+  `rupm lean-path` 進 LEAN_PATH，註冊過的模組任何目錄直接
+  import、免 `--root`；Mac 驗收通過（prob-stat 無 `--root`
+  執行正常），leanbook 34b359b、rupm 910e9a9 已 push。
+- cartpole canvas 動畫（2026-12-19，使用者選 A 幀錄製重播）：
+  leanbook 新增 HTML 輸出區塊
+  （`<!--leanbook-html:start-->...<!--leanbook-html:end-->`
+  原樣嵌入輸出區），AJAX 更新後重跑輸出區 script 並清舊
+  計時器，assets 搜尋加上層目錄（examples/ 啟動也找得到）；
+  `examples/cartpole.ipynb`（9 cells，平衡策略存活 353 步，
+  輸出預嵌打開就能播，需 leanai `World` 模組）。Mac 實跑
+  正常，commit 8dd407a 已 push，rupm `lean:leanbook` 已
+  重新發布並以 search API 驗證。
+- cartpole live 模式（2026-12-19，使用者選 B）：新增
+  `Leanbook/Live.lean` 最小 WebSocket 伺服器（握手/訊框改寫自
+  leanai WebSocket 與 SHA1/Base64，只用 `Std.Async.TCP`，
+  零外部依賴；不整包搬 leanai Web framework 以免帶入 TLS FFI）。
+  `serveCanvas port title drawJs nextFrame onCmd` 在 kernel 內
+  背景 task 常駐推幀、cell 立即返回，輸出區 canvas 即時收幀、
+  控制回傳。cartpole.ipynb 第 4 節 live 與第 2、3 節錄影並存
+  （11 cells）。Mac 實跑兩種模式都正常，commit f491a7b 已
+  push，rupm `lean:leanbook` 已重新發布並驗證。未做 C
+  （server 內建 /ws 端點、kernel 串流協定），有需要再演進。
+- 待辦：minimath repo 的 geometry-book.ipynb 另行 commit
+  （未確認）。

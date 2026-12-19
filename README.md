@@ -33,7 +33,9 @@ lake build
 互動電子書，含 6.5 畢氏定理 anim 動畫示範，動畫 cell 需 leanai 的
 `Anim` 模組）、`irnn-gpt.ipynb`（irnn GPT 程式逐行解說）、
 `prob-stat.ipynb`（機率統計教材，rstat + rplot，需 leanai 的
-`RStat`/`RPlot` 模組）。這些外部模組不用指定 `--root`，先用 rupm
+`RStat`/`RPlot` 模組）、`cartpole.ipynb`（小車倒立擺 canvas
+動畫教材，幀錄製重播，需 leanai 的 `World` 模組，輸出已預嵌、
+打開就能播）。這些外部模組不用指定 `--root`，先用 rupm
 註冊全域模組即可（見下「全域模組」）。
 
 ## 建置與執行
@@ -73,7 +75,7 @@ notebook 在任何目錄都能直接 `import`，不用 `--root`、不用改專�
 lakefile。
 
 ```bash
-rupm install lean:leanai --lib RStat,RPlot,Anim   # 一次：clone + build + 註冊
+rupm install lean:leanai --lib RStat,RPlot,Anim,World  # 一次：clone + build + 註冊
 rupm list --lib                                   # 看已註冊模組
 cd 任何目錄
 leanbook --file prob-stat.ipynb                   # import RStat 直接可用
@@ -141,6 +143,28 @@ olean 不重建）。移除：`rupm remove lean:<套件> --lib`。同名模組
 - 輸出含 `<svg>` 直接渲染（含 SMIL 動畫 SVG，如 geometry-book
   6.5 的畢氏定理動畫；rplot 圖表以 `renderSvg` 印出即可顯示，
   見 prob-stat 教材）。
+- **HTML 輸出區塊**：cell 印出
+  `<!--leanbook-html:start-->...<!--leanbook-html:end-->` 之間的
+  HTML 會原樣嵌入輸出區，canvas 動畫、互動圖都可用（見
+  cartpole 教材：執行時錄製狀態幀、輸出 canvas + 播放控制，
+  瀏覽器端重播，是重播不是即時互動）。AJAX 原地更新後輸出區
+  的 `<script>` 會自動重跑（包 IIFE 避免 const 重複宣告）、
+  舊動畫計時器會先清掉。寫 HTML 輸出時注意：按鈕要寫
+  `type="button"`，否則在 cell 的 form 裡預設 submit 會觸發
+  重新渲染、canvas 被清空；多個動畫 cell 各自要用唯一元素 id。
+- **Live 模式（`Leanbook.Live`）**：錄影重播之外，cell 可
+  `import Leanbook.Live` 後呼叫
+  `Leanbook.Live.serveCanvas port title drawJs nextFrame onCmd`，
+  在 kernel 行程內啟動最小 WebSocket 伺服器（只用 toolchain
+  內建 `Std.Async.TCP`，零外部依賴，只綁 127.0.0.1），輸出區
+  canvas 即時收幀、按鈕控制（pause/restart/stop 等字串）回傳
+  `onCmd`。`nextFrame` 回傳下一幀 JSON、`none` 結束；伺服器在
+  背景 task 常駐、cell 立即返回（cell 輸出要執行完才顯示，
+  常駐不返回 canvas 永遠出不來）。使用前先把 Leanbook 註冊成
+  全域模組（`rupm install lean:leanbook --lib` 或
+  `rupm lean-register <leanbook 路徑> Leanbook`）。見 cartpole
+  教材第 4 節；錄影（第 2、3 節）與 live 兩種模式並存，
+  「全部執行」會啟動 live cell，教材預設錄影、live 單獨執行。
 
 ## 限制（誠實標示）
 
@@ -182,10 +206,12 @@ assets 是唯一 source of truth：`Leanbook/Server.lean` 用
 ```
 Leanbook/Doc.lean     cell 模型 / Markdown+TeX+Mermaid / ipynb / prefix-rerun
 Leanbook/Kernel.lean  常駐 kernel client
+Leanbook/Live.lean    WebSocket 即時 canvas 伺服器（serveCanvas）
 Leanbook/Tex.lean     Lean → 數學 TeX 轉換
 Leanbook/Server.lean  Std.Http 伺服器 + 頁面 + /api/tex
 Main.lean             入口（伺服器模式 / --kernel 模式）
-examples/             demo.ipynb、minimath.ipynb
+examples/             demo、minimath、geometry-book、irnn-gpt、
+                      prob-stat、cartpole（.ipynb 教材）
 tests/                LeanbookCheck.lean
 doc/roadmap.md        規劃與決策紀錄
 ```
