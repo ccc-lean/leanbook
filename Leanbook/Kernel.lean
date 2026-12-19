@@ -76,14 +76,33 @@ def importsOf (source : String) : Array String := Id.run do
           mods := mods.push tok
   return mods
 
-/-- 取得 LEAN_PATH（讓 kernel 能 import 專案的 lib）。
-    只在 session 第一次啟動 kernel 時跑一次 `lake env printenv`。 -/
-private def leanPath (root : String) : IO String := do
-  try
-    let out ← IO.Process.output {
-      cmd := "lake", args := #["env", "printenv", "LEAN_PATH"], cwd := root }
-    return out.stdout.trimAscii.toString
-  catch _ => return ""
+/-- 取得 LEAN_PATH：root 專案的（`lake env printenv`）合併 rupm 全域
+    註冊表的（`rupm lean-path <模組...>`，見 rupm doc/lean-global-lib.md）。
+    這樣 `rupm install lean:leanai --lib` 裝好後，任何目錄開 notebook
+    都能 import RStat，不必指定 --root。rupm 不存在時只用 root 的。 -/
+private def leanPath (root : String) (imports : Array String) : IO String := do
+  let localLp ← try
+      let out ← IO.Process.output {
+        cmd := "lake", args := #["env", "printenv", "LEAN_PATH"], cwd := root }
+      pure out.stdout.trimAscii.toString
+    catch _ => pure ""
+  let mods := imports.filter (· != "Init")
+  let global ← if mods.isEmpty then pure "" else try
+        let out ← IO.Process.output {
+          cmd := "rupm", args := #["lean-path"] ++ mods }
+        pure out.stdout.trimAscii.toString
+      catch _ => pure ""
+  -- root 不是 Lake 專案時 localLp 為空，補 toolchain 自己的 lib（Init 等）
+  let sysLib ← if localLp.isEmpty then try
+        let out ← IO.Process.output { cmd := "lean", args := #["--print-prefix"] }
+        pure (out.stdout.trimAscii.toString ++ "/lib/lean")
+      catch _ => pure ""
+    else pure ""
+  let parts := (localLp.splitOn ":" ++ global.splitOn ":" ++ [sysLib]).filter (!·.isEmpty)
+  let mut uniq : Array String := #[]
+  for part in parts do
+    if !uniq.contains part then uniq := uniq.push part
+  return ":".intercalate uniq.toList
 
 private def spawnProc (s : KernelSession) (imports : Array String)
     (lp : String) : IO (Except String KernelProc) := do
@@ -163,12 +182,7 @@ private def opOf (j : Json) : String :=
 /-- 啟動 kernel 並等 ready。失敗回傳錯誤字串。 -/
 private def start (s : KernelSession) (imports : Array String)
     (timeoutSec : Nat := 180) : IO (Except String Unit) := do
-  let lp ← match ← s.leanPathCache.get with
-    | some lp => pure lp
-    | none =>
-      let lp ← leanPath s.root
-      s.leanPathCache.set (some lp)
-      pure lp
+  let lp ← leanPath s.root imports
   match ← spawnProc s imports lp with
   | .error e => return .error e
   | .ok p =>

@@ -14,8 +14,11 @@ Unicode 輸入、匯出/匯入 `.ipynb`。獨立 Lean 專案，零外部依賴
 用 [rupm](https://rupm.rucloud.cc) 安裝：
 
 ```bash
-rupm install lean:leanbook
+rupm install lean:leanbook --bin   # 裝執行檔到 ~/.local/bin，任何目錄可打 leanbook
 ```
+
+（不加 `--bin` 是把 leanbook 加成目前專案的 Lake 依賴，不是裝執行檔；
+`~/.local/bin` 需在 PATH 裡。）
 
 或從 GitHub clone：
 
@@ -27,10 +30,11 @@ lake build
 
 範例 notebook 在 `examples/`：`demo.ipynb`、`minimath.ipynb`
 （ε–δ 極限 + Hilbert 邏輯）、`geometry-book.ipynb`（幾何公理系統
-互動電子書，含 6.5 畢氏定理 anim 動畫示範，動畫 cell 需以 leanai
-為 root 執行）、`irnn-gpt.ipynb`（irnn GPT 程式逐行解說）、
-`prob-stat.ipynb`（機率統計教材，rstat + rplot，需以 leanai 為
-root 執行）。
+互動電子書，含 6.5 畢氏定理 anim 動畫示範，動畫 cell 需 leanai 的
+`Anim` 模組）、`irnn-gpt.ipynb`（irnn GPT 程式逐行解說）、
+`prob-stat.ipynb`（機率統計教材，rstat + rplot，需 leanai 的
+`RStat`/`RPlot` 模組）。這些外部模組不用指定 `--root`，先用 rupm
+註冊全域模組即可（見下「全域模組」）。
 
 ## 建置與執行
 
@@ -46,7 +50,8 @@ lake build
 
 - `--port N`：監聽 port（只綁 127.0.0.1，預設 8765）
 - `--root DIR`：cell 執行的工作目錄（Lake 專案根，cell 可 import
-  該專案的 lib；預設目前目錄）
+  該專案的 lib；預設目前目錄）。已用 rupm 註冊的全域模組不需
+  `--root`，任何目錄都能 import（見下）
 - `--file PATH`：開啟的 `.ipynb` 檔，或目錄（瀏覽模式，點選載入）；
   省略則用內建範例
 
@@ -59,6 +64,27 @@ lake build
 ```
 
 （minimath 需先在該目錄 `lake build`，cell 才能 import 其模組。）
+
+## 全域模組（rupm 註冊，免 --root）
+
+像 Python 的 site-packages：用 rupm 把套件的 lib 註冊成全域模組，
+leanbook 啟動 kernel 前自動查 `rupm lean-path` 合併 LEAN_PATH，
+notebook 在任何目錄都能直接 `import`，不用 `--root`、不用改專案
+lakefile。
+
+```bash
+rupm install lean:leanai --lib RStat,RPlot,Anim   # 一次：clone + build + 註冊
+rupm list --lib                                   # 看已註冊模組
+cd 任何目錄
+leanbook --file prob-stat.ipynb                   # import RStat 直接可用
+```
+
+本機專案（還沒 push、或要用本機版）直接註冊路徑：
+`rupm lean-register <專案路徑> <模組...>`（加 `--no-build` 用現有
+olean 不重建）。移除：`rupm remove lean:<套件> --lib`。同名模組
+衝突需 `--force`。注意註冊模組的 toolchain 需與 leanbook 一致
+（v4.37.0），不一致時 `rupm lean-path` 會在 stderr 警告、import
+可能失敗。
 
 ## 操作
 
