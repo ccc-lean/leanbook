@@ -17,321 +17,14 @@ open Lean
 
 /-! ## HTML 頁面與伺服器 -/
 
-private def leanbookCss : String := "
-:root{--fg:#1a1a2e;--muted:#6b7280;--accent:#4C72B0;--border:#e5e7eb;--bg:#fff;--side:#f7f8fa;--err:#b91c1c;--errbg:#fef2f2}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'Segoe UI','Noto Sans TC',sans-serif;color:var(--fg);background:var(--bg)}
-.nb-wrap{max-width:920px;margin:0 auto;padding:20px 24px 80px}
-.nb-toolbar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--border);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:10}
-.nb-toolbar .sp{flex:1}
-button,.nb-btn{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:7px 14px;font-size:.92rem;cursor:pointer;text-decoration:none}
-button.ghost{background:#fff;color:var(--fg);border:1px solid var(--border)}
-button:hover,.nb-btn:hover{filter:brightness(1.1)}
-.nb-toolbar input[type=text]{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:.92rem;width:260px}
-.cell{border:1px solid var(--border);border-radius:8px;margin:16px 0;overflow:hidden}
-.cell-head{display:flex;gap:6px;align-items:center;background:var(--side);padding:6px 10px;border-bottom:1px solid var(--border)}
-.cell-head .kind{font-size:.82rem;color:var(--muted);font-weight:600;margin-right:auto}
-.cell-head button{padding:3px 10px;font-size:.85rem}
-.cell textarea{width:100%;border:none;outline:none;resize:vertical;padding:12px 14px;font-size:.95rem;line-height:1.55}
-.cell textarea.code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;background:#fbfbfc}
-.cell .preview{padding:6px 18px;cursor:text}
-.cell .preview:empty::after{content:'（空白 markdown，點「編輯」撰寫）';color:var(--muted)}
-.out{border-top:1px dashed var(--border);padding:10px 14px;background:#fff}
-.out pre{margin:0;white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9rem}
-.out.err{background:var(--errbg);color:var(--err)}
-.out svg{max-width:100%;height:auto}
-.math.display{text-align:center;margin:14px 0;overflow-x:auto}
-.nb-code{background:#f3f4f6;border-radius:8px;padding:12px 14px;overflow-x:auto}
-.nb-table-wrap{overflow-x:auto}.nb-table{border-collapse:collapse}
-.nb-table th,.nb-table td{border:1px solid var(--border);padding:6px 12px}
-code{background:#f3f4f6;padding:1px 5px;border-radius:4px}
-blockquote{border-left:3px solid var(--border);margin:10px 0;padding:2px 14px;color:var(--muted)}
-.msg{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;padding:8px 12px;margin:12px 0}
-.nb-layout{display:flex;gap:20px;align-items:flex-start;max-width:1280px;margin:0 auto;padding:0 24px}
-.nb-layout .nb-wrap{flex:1;min-width:0;padding:20px 0 80px}
-#tex-panel{width:340px;flex:none;position:sticky;top:20px;margin-top:20px;border:1px solid var(--border);border-radius:8px;background:var(--side);padding:14px}
-#tex-panel h3{margin:0 0 8px;font-size:.95rem}
-#tex-panel .hint{color:var(--muted);font-size:.85rem;line-height:1.5}
-#tex-render{overflow-x:auto;padding:10px 4px;font-size:1.05rem}
-#tex-source{white-space:pre-wrap;word-break:break-all;background:#fff;border:1px solid var(--border);border-radius:6px;padding:8px;font-family:ui-monospace,Menlo,monospace;font-size:.82rem}
-#tex-panel .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.mermaid{text-align:center;margin:14px 0;overflow-x:auto}
-@media(max-width:900px){.nb-layout{flex-direction:column}#tex-panel{width:auto;position:static}}
-.code-wrap{position:relative;background:#fbfbfc}
-.code-hl{position:absolute;inset:0;margin:0;padding:12px 14px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:.95rem;line-height:1.55;white-space:pre-wrap;word-break:break-word;overflow:hidden;pointer-events:none;color:var(--fg)}
-.cell textarea.code{position:relative;z-index:1;background:transparent;color:transparent;caret-color:#1a1a2e}
-.cell textarea.code::selection{background:rgba(76,114,176,.30)}
-.tok-kw{color:#7c3aed;font-weight:600}.tok-str{color:#b45309}.tok-com{color:#9ca3af;font-style:italic}.tok-num{color:#0369a1}.tok-cmd{color:#be185d}
-.dirty{color:#d97706;font-size:.8rem;font-weight:600}
-.outline{border:1px solid var(--border);border-radius:8px;padding:8px 14px;margin:12px 0;background:var(--side)}
-.outline summary{cursor:pointer;font-weight:600;font-size:.9rem}
-.outline a{color:var(--accent);text-decoration:none}
-.outline li{margin:3px 0}
-.line-hl{position:absolute;left:0;right:0;background:rgba(254,249,195,.85);pointer-events:none;display:none;z-index:0}
-#line-explain-code{font-family:ui-monospace,Menlo,monospace;font-size:.82rem;color:var(--muted);word-break:break-all;margin:6px 0}
-#line-explain{line-height:1.6;font-size:.93rem}
-.explain-author{color:var(--fg)}
-.explain-auto{color:#374151}
-"
+/-- 前端 CSS：build 時由 assets/leanbook.css 嵌入（fallback 快照；
+    執行時優先讀磁碟 assets，改前端不用 build）。 -/
+private def leanbookCss : String := include_str "../assets/leanbook.css"
 
-private def leanbookJs : String := "
-function leanbookSaveScroll(submitter){
-  try{
-    sessionStorage.setItem('leanbook-scroll',window.scrollY);
-    var a=document.activeElement;
-    if(a&&a.id)sessionStorage.setItem('leanbook-focus',a.id);
-    else sessionStorage.removeItem('leanbook-focus');
-    if(submitter&&submitter.value)
-      sessionStorage.setItem('leanbook-action',submitter.value);
-    else sessionStorage.removeItem('leanbook-action');
-    var editing=[];
-    document.querySelectorAll('textarea[id^=src-]').forEach(function(ta){
-      var pv=document.getElementById('pv-'+ta.id.slice(4));
-      if(pv&&ta.style.display!=='none')editing.push(ta.id.slice(4));
-    });
-    sessionStorage.setItem('leanbook-editing',editing.join(','));
-  }catch(e){}
-}
-function leanbookRestoreScroll(){
-  try{
-    var ed=sessionStorage.getItem('leanbook-editing');
-    if(ed){ed.split(',').forEach(function(id){
-      if(!id)return;
-      var ta=document.getElementById('src-'+id),pv=document.getElementById('pv-'+id);
-      if(ta&&pv){ta.style.display='block';pv.style.display='none';}
-    });}
-    var y=sessionStorage.getItem('leanbook-scroll');
-    if(y!==null)window.scrollTo(0,parseFloat(y));
-    var fid=sessionStorage.getItem('leanbook-focus'),el=null;
-    if(fid)el=document.getElementById(fid);
-    if(!el){
-      var act=sessionStorage.getItem('leanbook-action');
-      if(act)el=document.querySelector(
-        'button[name=action][value=\"'+act.replace(/\"/g,'')+'\"]');
-    }
-    if(el&&el.focus)el.focus({preventScroll:true});
-  }catch(e){}
-}
-document.addEventListener('submit',function(e){
-  leanbookSaveScroll(e.submitter);
-},true);
-function toggleEdit(id){
-  var ta=document.getElementById('src-'+id),pv=document.getElementById('pv-'+id);
-  if(!ta||!pv)return;
-  var editing=ta.style.display!=='none';
-  ta.style.display=editing?'none':'block';
-  pv.style.display=editing?'block':'none';
-  if(!editing)ta.focus();
-}
-function importFile(input){
-  var f=input.files[0];if(!f)return;
-  var r=new FileReader();
-  r.onload=function(){
-    document.getElementById('import-data').value=r.result;
-    document.getElementById('import-name').value=f.name;
-    input.form.requestSubmit(document.getElementById('import-btn'));
-  };
-  r.readAsText(f);
-}
-leanbookRestoreScroll();
-requestAnimationFrame(leanbookRestoreScroll);
-document.addEventListener('DOMContentLoaded',function(){
-  if(window.renderMathInElement){
-    renderMathInElement(document.body,{delimiters:[
-      {left:'\\\\[',right:'\\\\]',display:true},
-      {left:'\\\\(',right:'\\\\)',display:false}],throwOnError:false});
-    leanbookRestoreScroll();
-  }
-});
-// Mermaid 渲染（離線或語法錯誤時保留原始碼）
-document.addEventListener('DOMContentLoaded',function(){
-  if(window.mermaid){
-    try{
-      mermaid.initialize({startOnLoad:false,securityLevel:'strict'});
-      var p=mermaid.run({querySelector:'.mermaid'});
-      if(p&&p.catch)p.catch(function(e){console.warn('mermaid',e);});
-    }catch(e){console.warn('mermaid',e);}
-  }
-});
-// 框選 code → TeX 面板
-var texTimer=null,lastTexSel='';
-function showTex(tex,cellId){
-  var render=document.getElementById('tex-render');
-  var source=document.getElementById('tex-source');
-  var data=document.getElementById('tex-data');
-  var copy=document.getElementById('tex-copy');
-  var insert=document.getElementById('tex-insert');
-  if(!render)return;
-  data.value=tex;
-  source.textContent=tex;
-  source.style.display='block';
-  copy.style.display='';
-  insert.style.display='';
-  insert.value='inserttex:'+cellId;
-  if(window.katex){
-    try{katex.render(tex,render,{displayMode:true,throwOnError:false});}
-    catch(e){render.textContent=tex;}
-  }else{render.textContent=tex;}
-}
-function copyTex(){
-  var data=document.getElementById('tex-data');
-  if(data&&navigator.clipboard)navigator.clipboard.writeText(data.value);
-}
-function checkSelection(){
-  var ta=document.activeElement;
-  if(!ta||ta.tagName!=='TEXTAREA'||!ta.classList.contains('code'))return;
-  if(ta.selectionStart===ta.selectionEnd)return;
-  var sel=ta.value.substring(ta.selectionStart,ta.selectionEnd).trim();
-  if(!sel||sel===lastTexSel)return;
-  lastTexSel=sel;
-  var cellId=ta.id.replace('src-','');
-  clearTimeout(texTimer);
-  texTimer=setTimeout(function(){
-    fetch('/api/tex',{method:'POST',
-      headers:{'Content-Type':'application/x-www-form-urlencoded'},
-      body:'text='+encodeURIComponent(sel)})
-    .then(function(r){return r.json();})
-    .then(function(j){if(j.tex)showTex(j.tex,cellId);})
-    .catch(function(e){console.warn('tex',e);});
-  },250);
-}
-document.addEventListener('mouseup',checkSelection);
-document.addEventListener('keyup',function(e){
-  if(e.shiftKey||e.key==='Shift')checkSelection();
-});
-// Unicode 輸入：\\名稱 + Tab
-var unicodeMap={forall:'∀',exists:'∃',alpha:'α',beta:'β',gamma:'γ',delta:'δ',
-epsilon:'ε',theta:'θ',lambda:'λ',mu:'μ',pi:'π',sigma:'σ',tau:'τ',phi:'φ',
-omega:'ω',Gamma:'Γ',Delta:'Δ',Lambda:'Λ',Sigma:'Σ',Omega:'Ω',to:'→',
-leftarrow:'←',iff:'↔',Rightarrow:'⇒',mapsto:'↦',and:'∧',or:'∨',not:'¬',
-in:'∈',notin:'∉',subseteq:'⊆',subset:'⊂',cap:'∩',cup:'∪',emptyset:'∅',
-le:'≤',ge:'≥',ne:'≠',approx:'≈',equiv:'≡',vdash:'⊢',bot:'⊥',top:'⊤',
-circ:'∘',cdot:'·',times:'×',pm:'±',mid:'∣',langle:'⟨',rangle:'⟩',
-sum:'∑',prod:'∏',int:'∫',sqrt:'√',infty:'∞',partial:'∂',nabla:'∇',
-oplus:'⊕',otimes:'⊗',ell:'ℓ',N:'ℕ',Z:'ℤ',Q:'ℚ',R:'ℝ',C:'ℂ'};
-document.addEventListener('keydown',function(e){
-  if(e.key!=='Tab')return;
-  var ta=document.activeElement;
-  if(!ta||ta.tagName!=='TEXTAREA')return;
-  var before=ta.value.substring(0,ta.selectionStart);
-  var m=before.match(/\\\\([A-Za-z]+)$/);
-  if(!m||!unicodeMap[m[1]])return;
-  e.preventDefault();
-  var start=ta.selectionStart-m[0].length;
-  ta.setRangeText(unicodeMap[m[1]],start,ta.selectionStart,'end');
-  ta.dispatchEvent(new Event('input',{bubbles:true}));
-});
-// v0.2: 語法高亮 overlay
-function escapeHtmlJs(s){
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-function highlightLean(src){
-  var re=/(--[^\\n]*)|(\"(?:[^\"\\\\]|\\\\.)*\")|(#\\w+)|\\b(theorem|lemma|def|example|inductive|structure|class|instance|namespace|end|open|import|variable|axiom|abbrev|where|match|with|fun|let|in|if|then|else|do|return|by|intro|exact|apply|rw|simp|omega|induction|cases|constructor|refine|obtain|have|show|forall|exists|Prop|Type|Sort)\\b|\\b(\\d+(?:\\.\\d+)?)\\b/g;
-  return escapeHtmlJs(src).replace(re,function(m,com,str,cmd,kw,num){
-    if(com)return '<span class=\"tok-com\">'+m+'</span>';
-    if(str)return '<span class=\"tok-str\">'+m+'</span>';
-    if(cmd)return '<span class=\"tok-cmd\">'+m+'</span>';
-    if(kw)return '<span class=\"tok-kw\">'+m+'</span>';
-    if(num)return '<span class=\"tok-num\">'+m+'</span>';
-    return m;
-  });
-}
-function syncHighlight(ta){
-  var hl=document.getElementById('hl-'+ta.id.replace('src-',''));
-  if(!hl)return;
-  hl.innerHTML=highlightLean(ta.value)+'\\n';
-  hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft;
-}
-function markDirty(ta){
-  var dot=document.getElementById('dirty-'+ta.id.replace('src-',''));
-  if(dot)dot.style.display=(ta.value!==ta.defaultValue)?'':'none';
-}
-document.querySelectorAll('textarea.code').forEach(function(ta){
-  syncHighlight(ta);
-  ta.addEventListener('input',function(){syncHighlight(ta);markDirty(ta);});
-  ta.addEventListener('scroll',function(){syncHighlight(ta);});
-});
-document.querySelectorAll('textarea:not(.code)').forEach(function(ta){
-  ta.addEventListener('input',function(){markDirty(ta);});
-});
-// v0.2: Shift+Enter 執行並跳下一 cell；Ctrl/Cmd+Enter 執行本 cell
-document.addEventListener('keydown',function(e){
-  if(e.key!=='Enter'||(!e.shiftKey&&!e.ctrlKey&&!e.metaKey))return;
-  var ta=document.activeElement;
-  if(!ta||ta.tagName!=='TEXTAREA'||!ta.classList.contains('code'))return;
-  e.preventDefault();
-  var id=ta.id.replace('src-','');
-  var focusId=ta.id;
-  if(e.shiftKey){
-    var all=Array.prototype.slice.call(document.querySelectorAll('textarea[id^=\"src-\"]'));
-    var idx=all.indexOf(ta);
-    if(idx>=0&&idx+1<all.length)focusId=all[idx+1].id;
-  }
-  try{sessionStorage.setItem('leanbook-focus',focusId);}catch(err){}
-  var btn=document.querySelector('button[name=\"action\"][value=\"run:'+id+'\"]');
-  if(btn&&ta.form)ta.form.requestSubmit(btn);
-});
-document.addEventListener('DOMContentLoaded',function(){
-  try{
-    var fid=sessionStorage.getItem('leanbook-focus');
-    if(fid){
-      sessionStorage.removeItem('leanbook-focus');
-      var el=document.getElementById(fid);
-      if(el){el.focus();}
-    }
-    document.querySelectorAll('.cell').forEach(function(cell){
-      var id=cell.id.replace('cell-','');
-      if(sessionStorage.getItem('leanbook-fold-'+id)==='1'){
-        var body=document.getElementById('body-'+id);
-        if(body)body.style.display='none';
-      }
-    });
-  }catch(err){}
-});
-// v0.2: cell 摺疊
-function foldCell(id){
-  var body=document.getElementById('body-'+id);
-  if(!body)return;
-  var folded=body.style.display==='none';
-  body.style.display=folded?'':'none';
-  try{sessionStorage.setItem('leanbook-fold-'+id,folded?'0':'1');}catch(err){}
-}
-"
+/-- 前端 JS：build 時由 assets/leanbook.js 嵌入（同上）。
+    內容含主 JS + 逐行解說 autoExplain + hover。 -/
+private def leanbookJs : String := include_str "../assets/leanbook.js"
 
-
-/-- 逐行解說 hover JS（編輯器）。 -/
-private def hoverJs : String := "// 逐行解說：hover code 行 → 高亮該行 + 右側面板顯示解說
-document.querySelectorAll('textarea.code').forEach(function(ta){
-  var id=ta.id.replace('src-','');
-  var hlBar=document.getElementById('line-hl-'+id);
-  ta.addEventListener('mousemove',function(e){
-    var style=getComputedStyle(ta);
-    var lineHeight=parseFloat(style.lineHeight)||23;
-    var padTop=parseFloat(style.paddingTop)||12;
-    var rect=ta.getBoundingClientRect();
-    var y=e.clientY-rect.top-padTop+ta.scrollTop;
-    var idx=Math.floor(y/lineHeight);
-    var lines=ta.value.split('\\n');
-    if(idx<0||idx>=lines.length)return;
-    if(hlBar){
-      hlBar.style.display='block';
-      hlBar.style.top=(padTop+idx*lineHeight-ta.scrollTop)+'px';
-      hlBar.style.height=lineHeight+'px';
-    }
-    var note=lineNote(lines,idx);
-    var auto=note?'':autoExplain(stripLineNote(lines[idx]));
-    var box=document.getElementById('line-explain');
-    var codeBox=document.getElementById('line-explain-code');
-    if(box){
-      box.textContent=note||auto||'（這一行還沒有解說；在行尾加 --@ 解說 即可）';
-      box.className=note?'explain-author':'explain-auto';
-    }
-    if(codeBox)codeBox.textContent=(idx+1)+': '+stripLineNote(lines[idx]).trim();
-  });
-  ta.addEventListener('mouseleave',function(){
-    if(hlBar)hlBar.style.display='none';
-  });
-});
-"
 
 /-- cell 輸出渲染：互動圖（rplot 標記區塊）與靜態 SVG 以 HTML 原樣嵌入，
     其餘文字跳脫後以 `<pre>` 顯示（圖前後的文字不再被當 HTML）。 -/
@@ -407,8 +100,7 @@ private def texPanelHtml : String :=
   "<div id=\"line-explain\">（把滑鼠移到 code 上）</div>" ++
   "<hr style=\"border:none;border-top:1px solid var(--border);margin:16px 0\">" ++
   "<h3>框選 → TeX</h3>" ++
-  "<div class=\"hint\">在 code cell 框選一段 Lean（定理敘述、型別、表達式），" ++
-  "這裡會顯示對應的數學 TeX。輸入 <code>\\forall</code> 後按 Tab 可轉成 ∀。</div>" ++
+  "<div id=\"tex-hint\" class=\"hint\" style=\"display:none\"></div>" ++
   "<div id=\"tex-render\"></div>" ++
   "<pre id=\"tex-source\" style=\"display:none\"></pre>" ++
   "<input type=\"hidden\" id=\"tex-data\" name=\"tex_data\" value=\"\">" ++
@@ -437,7 +129,9 @@ private def outlineHtml (doc : ColabDoc) : String :=
 
 /-- 整頁 HTML（KaTeX 經 CDN，離線時顯示原始 TeX）。 -/
 def renderLeanbookPage (doc : ColabDoc) (path : String) (msg : String := "")
-    (kernelStatus : String := "") (browseBase : Option String := none) : String :=
+    (kernelStatus : String := "") (browseBase : Option String := none)
+    (css : String := leanbookCss)
+    (js : String := leanbookJs) : String :=
   let msgHtml := if msg.isEmpty then ""
     else "<div class=\"msg\">" ++ escapeHtml msg ++ "</div>"
   "<!DOCTYPE html>\n<html lang=\"zh-Hant\"><head><meta charset=\"utf-8\">" ++
@@ -447,7 +141,7 @@ def renderLeanbookPage (doc : ColabDoc) (path : String) (msg : String := "")
   "<script defer src=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js\"></script>" ++
   "<script defer src=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js\"></script>" ++
   "<script defer src=\"https://cdn.jsdelivr.net/npm/mermaid@10.9.3/dist/mermaid.min.js\"></script>" ++
-  s!"<style>{leanbookCss}</style></head><body>" ++
+  "<style>" ++ css ++ "</style></head><body>" ++
   "<form method=\"post\" action=\"/\"><div class=\"nb-layout\"><div class=\"nb-wrap\">" ++
   "<div class=\"nb-toolbar\"><strong>leanbook</strong>" ++
   (if browseBase.isSome then
@@ -474,10 +168,10 @@ def renderLeanbookPage (doc : ColabDoc) (path : String) (msg : String := "")
   "<input type=\"hidden\" id=\"import-data\" name=\"import_data\" value=\"\">" ++
   "<input type=\"hidden\" id=\"import-name\" name=\"import_name\" value=\"\">" ++
   "<button id=\"import-btn\" name=\"action\" value=\"import\" style=\"display:none\"></button>" ++
-  "</div>" ++ msgHtml ++ outlineHtml doc ++
+  "</div><div id=\"nb-main\">" ++ msgHtml ++ outlineHtml doc ++
   "".intercalate (doc.cells.map renderCell).toList ++
-  "</div>" ++ texPanelHtml ++ "</div></form>" ++
-  "<script>" ++ leanbookJs ++ explainJs ++ hoverJs ++ "</script></body></html>"
+  "</div></div>" ++ texPanelHtml ++ "</div></form>" ++
+  "<script>" ++ js ++ "</script></body></html>"
 
 /-- 從表單同步所有 cell 原始碼回文件。 -/
 def syncSources (doc : ColabDoc) (form : List (String × String)) : ColabDoc :=
@@ -651,12 +345,33 @@ private structure ServerState where
   session : KernelSession
   root : String
 
+/-- 前端資產：優先讀磁碟 assets/leanbook.css|js（改前端不用 lake build、
+    不用重啟，重新整理生效），找不到用內嵌版本（單一執行檔可攜）。
+    搜尋順序：目前目錄/assets、執行檔往上三層的 assets。 -/
+private def loadAssets : IO (String × String) := do
+  let embedded := (leanbookCss, leanbookJs)
+  let cwd ← IO.currentDir
+  let exe ← IO.appPath
+  let candidates : List System.FilePath :=
+    [cwd / "assets",
+     exe.parent.getD "." / ".." / ".." / ".." / "assets",
+     exe.parent.getD "." / "assets"]
+  for dir in candidates do
+    let cssPath := dir / "leanbook.css"
+    let jsPath := dir / "leanbook.js"
+    if (← cssPath.pathExists) && (← jsPath.pathExists) then
+      try
+        return (← IO.FS.readFile cssPath, ← IO.FS.readFile jsPath)
+      catch _ => pure ()
+  return embedded
+
 private def pageReply (st : ServerState) (msg : String := "") : IO Reply := do
   let (doc, p) ← st.doc.get
   match doc with
   | some d =>
+    let (css, js) ← loadAssets
     return htmlReply (renderLeanbookPage d p msg
-      (← st.session.status) (← st.browseDir.get))
+      (← st.session.status) (← st.browseDir.get) css js)
   | none =>
     let base := (← st.browseDir.get).getD "."
     return htmlReply (← renderBrowsePage base base msg)
@@ -829,7 +544,12 @@ instance : Std.Http.Server.Handler LeanbookHandler where
             | some d => d.cells.toList.flatMap (texDirectivesOf ·.source)
             | none => []
           pure (jsonReply (Json.mkObj
-            [("tex", Json.str (leanToTexWith table text))]).compress)
+            [("tex", Json.str (leanToTexWith table text)),
+             ("math", Json.bool (looksMath text))]).compress)
+        else if path == "/api/action" then
+          let reply ← handlePost self.st body
+          pure (jsonReply (Json.mkObj
+            [("html", Json.str reply.body)]).compress)
         else
           handlePost self.st body
       | .get => handleGet self.st path query

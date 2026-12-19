@@ -88,6 +88,10 @@ def main (args : List String) : IO UInt32 := do
   check "exportHtml 逐行 data-tip" (contains (exportHtml tipDoc) "data-tip=\"定義 x\"")
   check "頁面逐行解說面板" (contains page "line-explain" &&
     contains page "autoExplain")
+  check "looksMath 數學敘述" (looksMath "∀ ε : Rat, 0 < ε → ∃ δ : Rat, 0 < δ")
+  check "looksMath 定理敘述" (looksMath "theorem sas {A B C : Point} : TriCong A B C")
+  check "looksMath 程式碼" (!looksMath "IO.println s!\"hello\"")
+  check "looksMath 訓練迴圈" (!looksMath "let mut params := cfg.initParams 7")
   -- assemble
   let mkCell (id : Nat) (kind : CellKind) (source : String) : ColabCell :=
     { id := id, kind := kind, source := source }

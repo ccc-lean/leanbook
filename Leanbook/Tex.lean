@@ -289,4 +289,58 @@ partial def leanToTex (src : String) : String :=
   else
     joinTokens (fracPass (scanTex t.toList false))
 
+/-- 解析自訂 TeX 對照指令：文件任一 cell 寫一行
+    `%% tex: MyType = \mathcal{M}`，框選轉換時 MyType 會換成該 TeX。
+    回傳 (名稱, TeX) 串列。 -/
+def texDirectivesOf (src : String) : List (String × String) :=
+  (src.splitOn "\n").filterMap fun line =>
+    let t := trimT line
+    if t.startsWith "%% tex:" then
+      let rest := trimT (t.drop 7).toString
+      match rest.splitOn "=" with
+      | name :: tex :: more =>
+        let name := trimT name
+        let tex := trimT ("=".intercalate (tex :: more))
+        if name.isEmpty || tex.isEmpty then none else some (name, tex)
+      | _ => none
+    else none
+
+/-- 帶自訂對照表的轉換：先把自訂名稱換成 placeholder，掃描後再換回
+    TeX（避免 scanner 把 `\mathcal{M}` 的括號當集合符號跳脫）。 -/
+def leanToTexWith (table : List (String × String)) (src : String) : String :=
+  if table.isEmpty then leanToTex src
+  else
+    let indexed := table.zipIdx
+    let replaced := indexed.foldl (init := src) fun acc (pair, i) =>
+      let placeholder := s!"\uE000{i}\uE001"
+      placeholder.intercalate (acc.splitOn pair.1)
+    let converted := leanToTex replaced
+    indexed.foldl (init := converted) fun acc (pair, i) =>
+      let placeholder := s!"\uE000{i}\uE001"
+      pair.2.intercalate (acc.splitOn placeholder)
+
+/-- 數學敘述分數（軟提示用，不是正確判斷）：符號/定理開頭/型別名
+    加分，程式碼特徵扣分。分數低只提示，不擋轉換。 -/
+def mathScore (src : String) : Int := Id.run do
+  let mut score : Int := 0
+  let has (pat : String) : Bool := (src.splitOn pat).length > 1
+  for pat in ["∀", "∃", "∧", "∨", "↔", "∈", "⊆", "≤", "≥", "⊢", "∑", "∫"] do
+    if has pat then score := score + 2
+  for pat in ["→", "≠", "α", "β", "γ", "δ", "ε", "θ", "λ", "μ", "π", "σ", "φ", "ω"] do
+    if has pat then score := score + 1
+  let t := trimT src
+  for kw in ["theorem ", "lemma ", "example", "axiom "] do
+    if t.startsWith kw then score := score + 2
+  if has ": Prop" then score := score + 2
+  for ty in ["Nat", "Int", "Rat", "Real", "Complex"] do
+    if has ty then score := score + 1
+  for pat in ["IO.", "println", "let mut", "for ", " do", "return ", "throw ",
+      "←", "mut ", "IO ", "String", "Array", "List "] do
+    if has pat then score := score - 2
+  return score
+
+/-- 是否「看起來像數學式」（軟提示門檻）。 -/
+def looksMath (src : String) : Bool := mathScore src >= 2
+
+
 end Leanbook

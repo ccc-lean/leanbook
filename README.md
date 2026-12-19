@@ -100,6 +100,17 @@ ipynb round-trip、prefix-rerun 與 kernel 真實執行，輸出
 PASS/FAIL 計數。kernel 檢查需要已 build 的 `leanbook` 執行檔
 （預設路徑 `.lake/build/bin/leanbook`，可用參數覆寫）。
 
+## 前端資產（改前端不用 build）
+
+CSS/JS 在 `assets/leanbook.css`、`assets/leanbook.js`；server 每次
+請求優先讀磁碟上的 assets（目前目錄或執行檔往上三層的 `assets/`），
+改完重新整理頁面就生效，不用 `lake build`、不用重啟。找不到 assets
+時用內嵌版本，單一執行檔仍可攜。操作（執行/新增/刪除/儲存等）走
+AJAX 原地更新，不整頁重載。
+
+assets 是唯一 source of truth：`Leanbook/Server.lean` 用
+`include_str` 在 build 時把 assets 嵌入當 fallback，不需手動同步。
+
 ## 結構
 
 ```
