@@ -2,7 +2,7 @@ import Lake
 open Lake DSL
 
 package leanbook where
-  version := v!"0.1.0"
+  version := v!"0.4.0"
 
 @[default_target]
 lean_lib Leanbook where

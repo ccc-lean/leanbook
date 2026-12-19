@@ -461,11 +461,17 @@ structure Assembled where
   ranges : Array (Nat × Nat × Nat)
 deriving Inhabited
 
+/-- code cell 第一行寫 `-- leanbook: noexec`：摘錄/示意片段，
+    執行與全部執行都跳過（hover 解說照常）。 -/
+def isNoExec (source : String) : Bool :=
+  (trimS ((source.splitOn "\n").head?.getD "")).startsWith "-- leanbook: noexec"
+
 /-- 把 `uptoIdx`（含）之前的 code cell 串成一個 Lean 檔：
     `import` 行 hoist 到檔頭去重（原位置留空行），每 cell 前插 marker。 -/
+
 def assemble (doc : ColabDoc) (uptoIdx : Nat) : Assembled := Id.run do
   let included := doc.cells.toList.take (uptoIdx + 1)
-    |>.filter (·.kind == .code)
+    |>.filter (fun c => c.kind == .code && !isNoExec c.source)
   let mut imports : List String := []
   for c in included do
     for line in c.source.splitOn "\n" do

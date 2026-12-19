@@ -376,3 +376,14 @@ document.querySelectorAll('textarea.code').forEach(function(ta){
 });
 }
 initHover();
+
+// ☰ popup 功能表
+function toggleMenu(e){
+  if(e)e.stopPropagation();
+  var m=document.getElementById('menu-pop');
+  if(m)m.style.display=(m.style.display==='none'||!m.style.display)?'flex':'none';
+}
+document.addEventListener('click',function(e){
+  var m=document.getElementById('menu-pop');
+  if(m&&m.style.display!=='none'&&!m.contains(e.target))m.style.display='none';
+});

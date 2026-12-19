@@ -9,6 +9,27 @@ Unicode 輸入、匯出/匯入 `.ipynb`。獨立 Lean 專案，零外部依賴
 由 leanai `web/notebook` 的 Colab 模式抽出強化；規劃見
 [doc/roadmap.md](doc/roadmap.md)。
 
+## 安裝
+
+用 [rupm](https://rupm.rucloud.cc) 安裝：
+
+```bash
+rupm install lean:leanbook
+```
+
+或從 GitHub clone：
+
+```bash
+git clone https://github.com/ccc-lean/leanbook.git
+cd leanbook
+lake build
+```
+
+範例 notebook 在 `examples/`：`demo.ipynb`、`minimath.ipynb`
+（ε–δ 極限 + Hilbert 邏輯）、`geometry-book.ipynb`（幾何公理系統
+互動電子書）、`irnn-gpt.ipynb`（irnn GPT 程式逐行解說）、`prob-stat.ipynb`
+（機率統計教材，rstat + rplot，需以 leanai 為 root 執行）。
+
 ## 建置與執行
 
 需要 Lean `v4.37.0`（`lean-toolchain` 指定；以 minimath 為 root 時，minimath 需以同版 toolchain 建置，kernel 才能 import 其 olean）。

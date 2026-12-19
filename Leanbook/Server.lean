@@ -66,7 +66,8 @@ private def renderCell (c : ColabCell) : String :=
   let head := "<div class=\"cell-head\"><span class=\"kind\">" ++
     (match c.kind with
      | .code => "Lean" ++ (match c.execCount with
-         | some n => s!" [{n}]" | none => "")
+         | some n => s!" [{n}]" | none => "") ++
+         (if isNoExec c.source then "（摘錄，不執行）" else "")
      | .markdown => "Markdown / TeX") ++
     s!" <span class=\"dirty\" id=\"dirty-{c.id}\" style=\"display:none\">● 已修改未執行</span></span>" ++
     s!"<button type=\"button\" class=\"ghost\" onclick=\"foldCell({c.id})\" title=\"摺疊/展開\">▾</button>" ++
@@ -150,21 +151,25 @@ def renderLeanbookPage (doc : ColabDoc) (path : String) (msg : String := "")
   "<button name=\"action\" value=\"runall\">▶▶ 全部執行</button>" ++
   "<button name=\"action\" value=\"addcode:0\" class=\"ghost\">+ Code</button>" ++
   "<button name=\"action\" value=\"addmd:0\" class=\"ghost\">+ Markdown</button>" ++
-  "<button name=\"action\" value=\"clear\" class=\"ghost\">清除輸出</button>" ++
-  "<button name=\"action\" value=\"restart\" class=\"ghost\" title=\"狀態清空\">重啟 kernel</button>" ++
-  "<button name=\"action\" value=\"interrupt\" class=\"ghost\" title=\"中斷目前執行（下次執行自動恢復狀態）\">中斷</button>" ++
   (if kernelStatus.isEmpty then "" else
-    "<span style=\"color:var(--muted);font-size:.85rem\">" ++
+    "<span style=\"color:var(--muted);font-size:.8rem\">" ++
     escapeHtml kernelStatus ++ "</span>") ++
   "<span class=\"sp\"></span>" ++
+  "<span class=\"menu-wrap\">" ++
+  "<button type=\"button\" class=\"ghost\" onclick=\"toggleMenu(event)\">☰ 功能表</button>" ++
+  "<span class=\"menu-pop\" id=\"menu-pop\" style=\"display:none\">" ++
   s!"<input type=\"text\" name=\"path\" value=\"{escapeHtml path}\" placeholder=\"檔案路徑 .ipynb\">" ++
   "<button name=\"action\" value=\"save\" class=\"ghost\">儲存</button>" ++
   "<button name=\"action\" value=\"open\" class=\"ghost\">開啟</button>" ++
-  "<a class=\"nb-btn\" href=\"/export.ipynb\">匯出 .ipynb</a>" ++
-  "<a class=\"nb-btn\" href=\"/export.html\">匯出 HTML</a>" ++
-  "<a class=\"nb-btn\" href=\"/export.lean\">匯出 .lean</a>" ++
-  "<a class=\"nb-btn\" href=\"/export.md\">匯出 .md</a>" ++
-  "<label class=\"nb-btn\">匯入<input type=\"file\" accept=\".ipynb\" style=\"display:none\" onchange=\"importFile(this)\"></label>" ++
+  "<label class=\"nb-btn ghost\">匯入 .ipynb<input type=\"file\" accept=\".ipynb\" style=\"display:none\" onchange=\"importFile(this)\"></label>" ++
+  "<a class=\"nb-btn ghost\" href=\"/export.ipynb\">匯出 .ipynb</a>" ++
+  "<a class=\"nb-btn ghost\" href=\"/export.html\">匯出 HTML</a>" ++
+  "<a class=\"nb-btn ghost\" href=\"/export.lean\">匯出 .lean</a>" ++
+  "<a class=\"nb-btn ghost\" href=\"/export.md\">匯出 .md</a>" ++
+  "<button name=\"action\" value=\"clear\" class=\"ghost\">清除輸出</button>" ++
+  "<button name=\"action\" value=\"restart\" class=\"ghost\" title=\"狀態清空\">重啟 kernel</button>" ++
+  "<button name=\"action\" value=\"interrupt\" class=\"ghost\" title=\"中斷目前執行（下次執行自動恢復狀態）\">中斷 kernel</button>" ++
+  "</span></span>" ++
   "<input type=\"hidden\" id=\"import-data\" name=\"import_data\" value=\"\">" ++
   "<input type=\"hidden\" id=\"import-name\" name=\"import_name\" value=\"\">" ++
   "<button id=\"import-btn\" name=\"action\" value=\"import\" style=\"display:none\"></button>" ++
@@ -187,7 +192,7 @@ def syncSources (doc : ColabDoc) (form : List (String × String)) : ColabDoc :=
 def docImports (doc : ColabDoc) : Array String := Id.run do
   let mut mods : Array String := #["Init"]
   for c in doc.cells do
-    if c.kind == .code then
+    if c.kind == .code && !isNoExec c.source then
       for m in KernelSession.importsOf c.source do
         if !mods.contains m then mods := mods.push m
   return mods
@@ -206,9 +211,27 @@ def runCellKernel (session : KernelSession) (doc : ColabDoc) (idx : Nat)
   match doc.cells[idx]? with
   | none => return (doc, "")
   | some cell =>
-    if cell.kind != .code then return (doc, "")
+    if cell.kind != .code || isNoExec cell.source then
+      return (doc, "此 cell 標記 noexec（摘錄片段），已跳過")
     match ← session.execCell cell.source with
-    | .ok r => return (applyKernelResult doc idx r, "")
+    | .ok r =>
+      if (r.errText.splitOn "already been declared").length > 1 then
+        -- 撞名（重跑定義 cell）：自動重啟 kernel、重播前面的 cell、再跑這一格
+        match ← session.restart (docImports doc) with
+        | .error e => return (applyKernelResult doc idx r,
+            s!"撞名且 kernel 重啟失敗（{e}），請手動重啟")
+        | .ok () =>
+          let mut d := doc
+          for i in [0:idx] do
+            if d.cells[i]!.kind == .code && !isNoExec d.cells[i]!.source then
+              match ← session.execCell d.cells[i]!.source with
+              | .ok r2 => d := applyKernelResult d i r2
+              | .error _ => pure ()
+          match ← session.execCell cell.source with
+          | .ok r3 => return (applyKernelResult d idx r3,
+              "偵測到重複宣告，已自動重啟 kernel 並重播前面的 cell")
+          | .error e => return (d, s!"自動重啟後執行失敗（{e}）")
+      else return (applyKernelResult doc idx r, "")
     | .error e =>
       let doc' ← runCells doc idx root
       return (doc', s!"kernel 不可用（{e}），已退回 prefix-rerun 模式")
@@ -224,7 +247,7 @@ def runAllKernel (session : KernelSession) (doc : ColabDoc)
   | .ok () =>
     let mut d := doc
     for i in [0:doc.cells.size] do
-      if d.cells[i]!.kind == .code then
+      if d.cells[i]!.kind == .code && !isNoExec d.cells[i]!.source then
         match ← session.execCell d.cells[i]!.source with
         | .ok r => d := applyKernelResult d i r
         | .error e =>
