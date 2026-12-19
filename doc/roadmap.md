@@ -227,4 +227,29 @@ TeX 轉換（D4，`Leanbook/Tex.lean`，純函數、可單元測試）：
   面板；作者標註 `--@ 解說`（行尾/上一行），無標註自動 pattern
   解說；匯出 HTML 逐行 data-tip 浮現框（同 geometry2 電子書）。
   demo/minimath 範例加標註；檢查 42/42 PASS，編輯器與匯出
-  hover 截圖驗證。待使用者 Mac 實跑確認後 commit。
+  hover 截圖驗證。
+- 教材範例（2026-12-19）：geometry-book.ipynb（geometry2 電子書
+  轉 ipynb，`tools/book2ipynb.py`，data-tip 轉 `--@`）、
+  irnn-gpt.ipynb（IrnnGptMain 逐行解說）、prob-stat.ipynb
+  （rstat + rplot 機率統計教材，SVG 圖，Mac 以 leanai 為 root
+  實跑正常顯示）。
+- 框選數學式判斷（2026-12-19）：`Tex.mathScore/looksMath`
+  啟發式軟提示，面板最上方顯示「看起來是/不是數學式」，
+  不擋轉換；檢查 46/46 PASS。
+- 前端中間路線（2026-12-19）：assets 外部化（CSS/JS 唯一
+  source of truth，磁碟優先、`include_str` 內嵌 fallback，
+  改前端重新整理生效）+ AJAX `/api/action` 原地更新不整頁
+  重載；未做完整 SPA。version 0.4.0，README 加 rupm 安裝段。
+- 介面簡潔化（2026-12-19）：toolbar 瘦身、其餘收進 ☰ popup
+  功能表；responsive（≤900px 單欄、面板下移，≤480px 手機
+  再縮）；cell 標題列 sticky，長程式捲動中執行鈕常駐。
+- 動畫與摘錄（2026-12-19）：geometry-book 6.5 畢氏定理 anim
+  動畫（SMIL SVG 預嵌輸出，以 leanai 為 root 可重跑）；
+  `-- leanbook: noexec` 摘錄 cell 標記，13 個摘錄 cell 全部
+  執行自動跳過，只跑動畫 cell。
+- 撞名自動重啟重播（2026-12-19，使用者選 A）：單一 cell 重跑
+  遇 `already been declared` 時自動重啟 kernel、重播前面
+  cell、再執行這一格，接近 Colab 改了重跑。
+- 待辦：上述批次 commit+push 後發布 rupm
+  （`rupm install lean:leanbook`）並以 search API 驗證；
+  minimath repo 的 geometry-book.ipynb 另行 commit。

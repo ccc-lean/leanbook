@@ -27,8 +27,10 @@ lake build
 
 範例 notebook 在 `examples/`：`demo.ipynb`、`minimath.ipynb`
 （ε–δ 極限 + Hilbert 邏輯）、`geometry-book.ipynb`（幾何公理系統
-互動電子書）、`irnn-gpt.ipynb`（irnn GPT 程式逐行解說）、`prob-stat.ipynb`
-（機率統計教材，rstat + rplot，需以 leanai 為 root 執行）。
+互動電子書，含 6.5 畢氏定理 anim 動畫示範，動畫 cell 需以 leanai
+為 root 執行）、`irnn-gpt.ipynb`（irnn GPT 程式逐行解說）、
+`prob-stat.ipynb`（機率統計教材，rstat + rplot，需以 leanai 為
+root 執行）。
 
 ## 建置與執行
 
@@ -60,9 +62,15 @@ lake build
 
 ## 操作
 
-- cell 左上 ▶ 執行該 cell；toolbar 可全部執行、新增 code/markdown
-  cell、清除輸出、重啟/中斷 kernel、儲存/開啟/匯入 ipynb。
-- **匯出（v0.3）**：toolbar 可匯出 `.ipynb`、靜態 HTML（單一檔案，
+- cell 左上 ▶ 執行該 cell；上方 toolbar 只留全部執行、新增
+  code/markdown cell 與 kernel 狀態，其餘（儲存/開啟/匯入、
+  匯出、清除輸出、重啟/中斷 kernel）收在 ☰ popup 功能表，
+  正文不被功能表擠壓。cell 標題列在捲動時 sticky 在 toolbar
+  下方，長程式捲到中段也能直接按 ▶ 執行。
+- **Responsive**：窄螢幕（≤900px）單欄版面，逐行解說/TeX 面板
+  移到正文下方，表格/公式/Mermaid 可橫向捲動；手機（≤480px）
+  再縮 toolbar 與 code 字體。
+- **匯出（v0.3）**：☰ 功能表可匯出 `.ipynb`、靜態 HTML（單一檔案，
   KaTeX/Mermaid 走 CDN，讀者不需安裝 Lean）、`.lean`（markdown 變
   區塊註解、import hoist）、`.md`（TeX/Mermaid 保留、code fence）。
 - **逐行解說**：滑鼠移到 code 某一行，該行高亮、右側面板顯示
@@ -73,8 +81,14 @@ lake build
 - **TeX 自訂對照表（v0.3）**：任一 cell 寫一行
   `%% tex: MyType = \mathcal{M}`，框選轉換時 MyType 會換成該 TeX。
 - **框選轉 TeX**：在 code cell 框選一段 Lean（定理敘述、型別、
-  表達式），右側面板顯示 KaTeX 渲染的數學式與 TeX 原始碼，
-  可複製，或一鍵插入為下方 Markdown cell（`$$...$$`）。
+  表達式），右側面板最上方先顯示啟發式判斷「這段看起來是/不是
+  數學式」（只提示、不擋轉換），再顯示 KaTeX 渲染的數學式與
+  TeX 原始碼，可複製，或一鍵插入為下方 Markdown cell
+  （`$$...$$`）。
+- **摘錄 cell（noexec）**：code cell 第一行寫 `-- leanbook: noexec`，
+  執行/全部執行都跳過（標題顯示「Lean（摘錄，不執行）」），
+  hover 逐行解說照常。教材摘錄片段（如 geometry-book 的
+  Hilbert/Tarski 交錯片段）用這個標記，全部執行不會報錯。
 - **Mermaid**：Markdown cell 的 ```` ```mermaid ```` 區塊渲染成圖。
 - **Unicode 輸入**：輸入 `\forall`、`\alpha`、`\to`、`\in` 等後按
   Tab 轉成 ∀、α、→、∈。
@@ -88,14 +102,19 @@ lake build
 
 - 常駐 kernel（`leanbook --kernel` 子行程）同一 environment 增量
   elaboration，def/namespace/open 跨 cell 保留；Jupyter 語意：
-  改前面的 cell 不自動失效後面狀態，重跑已定義 def 會
-  already declared；「重啟 kernel」或「全部執行」回到乾淨狀態。
+  改前面的 cell 不自動失效後面狀態。Lean 的 def 是永久宣告、
+  不能像 Python 覆蓋，單一 cell 重跑撞到 `already been declared`
+  時，leanbook 自動重啟 kernel、重播前面的 cell、再執行這一格
+  （頁面會顯示提示），接近 Colab「改了重跑」的體驗；「全部
+  執行」一樣先重啟 kernel 回到乾淨狀態。
 - cell 新增 import 時自動以擴充 import 集重啟 kernel 並重播已執行
   cell（`#eval` 副作用會再跑一次）。
 - 中斷或 120 秒逾時會殺掉 kernel，下次執行自動重啟並重播恢復。
 - kernel 無法啟動時退回 prefix-rerun（串接前綴 cell 跑
   `lake env lean --json`）並顯示原因。
-- 輸出含 `<svg>` 直接渲染。
+- 輸出含 `<svg>` 直接渲染（含 SMIL 動畫 SVG，如 geometry-book
+  6.5 的畢氏定理動畫；rplot 圖表以 `renderSvg` 印出即可顯示，
+  見 prob-stat 教材）。
 
 ## 限制（誠實標示）
 
